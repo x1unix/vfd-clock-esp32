@@ -1,12 +1,8 @@
-# PlatformIO project template for ESP32
+# BLE VFD Clock
 
-This is a Arduino project template for PlatformIO.
+ESP32-based clock with VFD screen.
 
-Template includes:
-
-- Clang-format rules
-- Clangd configuration for LLDB LSP server.
-- Makefile with common recipies.
+See [research docs](./docs/) for parts documentation and datasheets.
 
 ## Prerequesities
 
