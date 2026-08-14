@@ -3,4 +3,15 @@ CompileFlags:
   CompilationDatabase: .pio/build/espwroom32
 
 Diagnostics:
-  ClangTidy: true
+  ClangTidy:
+    # High-value checks for correctness and performance. Keep style checks out
+    # of clangd so diagnostics stay useful with Arduino/ESP32 dependencies.
+    Add:
+      - clang-analyzer-*
+      - bugprone-*
+      - performance-*
+    Remove:
+      # These checks are useful during audits, but are too noisy for continuous
+      # editor diagnostics in typical embedded code.
+      - bugprone-easily-swappable-parameters
+      - bugprone-narrowing-conversions
