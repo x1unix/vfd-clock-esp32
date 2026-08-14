@@ -1,6 +1,12 @@
+# yaml-language-server: $schema=https://www.schemastore.org/clangd.json
 CompileFlags:
   # Point to the active PlatformIO env’s compile_commands.json
-  CompilationDatabase: .pio/build/espwroom32
+  CompilationDatabase: .
+  Remove:
+    # Suppress "drv_unknown_argument" errors.
+    - -mlongcalls
+    - -fno-tree-switch-conversion
+    - -fstrict-volatile-bitfields
 
 Diagnostics:
   ClangTidy:
