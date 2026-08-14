@@ -23,11 +23,10 @@ void Display::spiDataWrite(uint8_t data) {
 };
 
 void Display::sendCommand(Command cmd) {
-  // TODO: is setting CLK necessary here if spiDataWrite does that?
   digitalWrite(m_pins.cs, LOW);
   spiDataWrite(commandByte(cmd));
   digitalWrite(m_pins.cs, HIGH);
-  delayMicroseconds(2);
+  delayMicroseconds(5);
 };
 
 void Display::show() {
@@ -78,6 +77,7 @@ void Display::write(uint8_t position, uint8_t charCode) {
   spiDataWrite(commandWithAddress(Command::WriteDcram, position));
   spiDataWrite(charCode);
   digitalWrite(m_pins.cs, HIGH);
+  show();
 };
 
 void Display::write(uint8_t position, const char* text) {
