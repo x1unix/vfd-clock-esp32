@@ -6,8 +6,8 @@
 Timer::Timer(uint32_t interval, Callback& handler, bool fireImmediately) : m_interval(interval), m_prevMillis(0), m_callback(handler), m_running(fireImmediately) {};
 
 void Timer::setup(Timer* const* timers, std::size_t count) {
-  const uint32_t now = millis();
   for (std::size_t i = 0; i < count; ++i) {
+    const uint32_t now = millis();
     Timer* t = timers[i];
     if (t == nullptr) {
       continue;
