@@ -8,23 +8,26 @@
 #include "sprites.h"
 #include "utils.h"
 
-static State g_state = {};
+static State g_state = {
+  .isLedOn = true,
+  .showSemicolon = true
+};
 
 // --- Timers ---
-static Timer g_ledTimer(LED_BLINK_INTERVAL, ledUpdate, true);
+static Timer g_ledTimer(LED_BLINK_INTERVAL, ledUpdate, false);
 static Timer g_dhtTimer(2 * SECOND, dhtUpdate, true);
 static Timer g_clockTimer(SECOND, clockUpdate, true);
 static Timer g_slideshowTimer(5 * SECOND, slideshowUpdate, true);
 
 // --- Peripherals ---
 static DHT_Unified g_dht(PIN_DHT22, DHT22);
-static vfd::Display g_vfd(16, vfd::Pins{
-                                .din = VFD_DIN_PIN,
-                                .clk = VFD_CLK_PIN,
-                                .cs = VFD_CS_PIN,
-                                .reset = VFD_RESET_PIN,
-                                .enable = VFD_EN_PIN,
-                              });
+static vfd::Display g_vfd(DISPLAY_DIGITS, vfd::Pins{
+                                            .din = VFD_DIN_PIN,
+                                            .clk = VFD_CLK_PIN,
+                                            .cs = VFD_CS_PIN,
+                                            .reset = VFD_RESET_PIN,
+                                            .enable = VFD_EN_PIN,
+                                          });
 
 // --- LED ---
 void ledInit() {

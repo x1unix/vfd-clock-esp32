@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <cstdint>
 
-Timer::Timer(uint32_t interval, Callback handler, bool fireImmediately) : m_interval(interval), m_prevMillis(0), m_running(fireImmediately), m_callback(handler) {};
+Timer::Timer(uint32_t interval, Callback& handler, bool fireImmediately) : m_interval(interval), m_prevMillis(0), m_callback(handler), m_running(fireImmediately) {};
 
 void Timer::setup(Timer* const* timers, std::size_t count) {
   const uint32_t now = millis();
@@ -13,8 +13,8 @@ void Timer::setup(Timer* const* timers, std::size_t count) {
       continue;
     }
 
-    // fire immediatelly if enabled
-    if (t->m_running && t->m_callback != nullptr) {
+    // fire immediately if enabled
+    if (t->m_running) {
       t->m_callback(t);
       t->m_prevMillis = now;
       continue;
@@ -39,7 +39,7 @@ void Timer::setInterval(uint32_t interval) {
 }
 
 bool Timer::tick(uint32_t now) {
-  if (!m_running) {
+  if (!m_running || m_callback == nullptr) {
     return false;
   }
 

@@ -6,17 +6,17 @@ constexpr uint32_t SECOND = 1000;
 
 class Timer {
 private:
-  using Callback = void (*)(Timer *);
+  using Callback = void(Timer *);
 
-  Callback m_callback;
-  bool m_running;
   uint32_t m_interval;
   uint32_t m_prevMillis;
+  Callback *m_callback;
+  bool m_running;
 
   static void setup(Timer *const *timers, std::size_t count);
 
 public:
-  Timer(uint32_t interval, Callback handler, bool fireImmediately);
+  Timer(uint32_t interval, Callback &handler, bool fireImmediately);
 
   /**
    * Resets timer state.
@@ -40,7 +40,7 @@ public:
    *
    * Should be called in `setup()`.
    */
-  template <std::size_t N>
+  template<std::size_t N>
   static void setup(Timer *(&timers)[N]) {
     setup(timers, N);
   }
