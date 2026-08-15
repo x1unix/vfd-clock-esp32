@@ -170,7 +170,7 @@ void demoTextEnter(Timer* t) {
   g_state.notification = {
     .messagePtr = "Slack: Joe Doe - Message",
     .messageLen = 24,
-    .isStatic = true,
+    .isStatic = true,  // This is a static string, don't free after notification ends.
   };
 
   // schedule animation
@@ -181,6 +181,10 @@ void demoTextEnter(Timer* t) {
 
 void onNotificationAnimationFrame(Timer* t) {
   if (g_state.notification.painter == nullptr) {
+    if (!g_state.notification.isStatic) {
+      free(g_state.notification.messagePtr);
+    }
+
     t->stop();
     g_state.isInitialized = false;
     g_slideshowTimer.reset();
@@ -204,20 +208,20 @@ void onNotificationAnimationFrame(Timer* t) {
 NotificationState staticNotificationRenderer(Timer* t, vfd::Display& d, NotificationState state) {
   t->setInterval(5 * SECOND);
 
-  const auto padCount = DISPLAY_DIGITS - state.messageLen;
-  // TODO: center text
-  char buf[DISPLAY_DIGITS] = {};
-  for (size_t i = 0; i < padCount; i++) {
-    // Fill empty space.
-    buf[DISPLAY_DIGITS - i - 1] = ' ';
-  }
+  if (state.messageLen >= DISPLAY_DIGITS) {
+    d.write(0, state.messagePtr, DISPLAY_DIGITS);
+  } else {
+    const size_t leftPadding = (DISPLAY_DIGITS - state.messageLen) / 2;
+    char buf[DISPLAY_DIGITS];
+    for (size_t i = 0; i < DISPLAY_DIGITS; i++) {
+      buf[i] = ' ';
+    }
+    for (size_t i = 0; i < state.messageLen; i++) {
+      buf[leftPadding + i] = state.messagePtr[i];
+    }
 
-  // TODO: memcpy ?
-  for (size_t i = 0; i < state.messageLen; i++) {
-    buf[i] = state.messagePtr[i];
+    d.write(0, buf, DISPLAY_DIGITS);
   }
-
-  d.write(0, buf, DISPLAY_DIGITS);
 
   // afaik state is copied here.
   state.painter = nullptr;
