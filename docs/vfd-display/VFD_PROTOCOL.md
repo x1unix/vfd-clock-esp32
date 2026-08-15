@@ -10,8 +10,9 @@ This note summarizes the common command set documented by the 8-MD-06INKM and
 - The vendor bit-bang code drives `CLK` low, sets `SDI`, and then drives `CLK`
   high for each bit.
 - The manual specifies a maximum serial clock of 0.5 MHz.
-- `vfd-esp32.ino` uses two-microsecond half-period delays, producing a
-  conservative clock near 250 kHz.
+- The project library uses ESP32 hardware SPI configured for 250 kHz, LSB
+  first, and SPI mode 3. CS remains software-controlled so it stays low across
+  a command and all following data bytes.
 - There is no read operation in the supplied examples.
 
 This is a synchronous serial bus, despite the manual sometimes calling it
@@ -38,7 +39,7 @@ The manuals define command bits rather than all expanded byte values. `0xE8`,
 `LS` and `HS` bits. The all-on combinations are marked "Don't use it" in the
 normal-operation table, although the vendor demo uses `0xE9` as a segment test.
 
-`vfd-esp32.ino` names these values in the `VfdCommand` enum.
+The project library names these values in the `vfd::Command` enum.
 
 ## DCRAM: characters displayed in cells
 
@@ -115,4 +116,3 @@ For a module without exposed `EN` or `RESET`:
 
 Modules with `RESET` may receive an active-low reset pulse after the supply
 delay. Modules with `EN` may have enable asserted before that delay.
-

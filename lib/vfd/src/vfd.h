@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <SPI.h>
 #include <cstdint>
 
 namespace vfd {
@@ -52,9 +53,16 @@ struct Pins {
 
 class Display {
 private:
+  static constexpr uint32_t SPI_CLOCK_FREQUENCY = 250000;
+
   uint8_t m_charsCount;
   Pins m_pins;
-  void spiDataWrite(uint8_t data);
+  SPIClass& m_spi;
+  SPISettings m_spiSettings;
+
+  void beginTransfer();
+  void endTransfer();
+  void writeFrame(const uint8_t* data, size_t size);
 
 public:
   /**
@@ -62,7 +70,7 @@ public:
    *
    * Accepts a number of display characters (usually 8 or 16) and pins to use.
    */
-  Display(uint8_t charsCount, Pins pins);
+  Display(uint8_t charsCount, Pins pins, SPIClass& spi = SPI);
 
   /**
    * Sends display command via SPI.
