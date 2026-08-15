@@ -100,6 +100,13 @@ public:
   void write(uint8_t position, const char* text);
 
   /**
+   * Write exactly length characters at given position.
+   *
+   * The buffer does not need to be null-terminated.
+   */
+  void write(uint8_t position, const char* text, size_t length);
+
+  /**
    * Save custom font glyph (sprite) into CGRAM.
    *
    * CGRAM provides 8 addresses: 00H-07H to load and store glyphs.

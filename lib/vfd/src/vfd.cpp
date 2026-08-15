@@ -89,9 +89,13 @@ void Display::write(uint8_t position, uint8_t charCode) {
 }
 
 void Display::write(uint8_t position, const char* text) {
+  write(position, text, std::strlen(text));
+}
+
+void Display::write(uint8_t position, const char* text, size_t length) {
   beginTransfer();
   m_spi.write(commandWithAddress(Command::WriteDcram, position));
-  m_spi.writeBytes(reinterpret_cast<const uint8_t*>(text), std::strlen(text));
+  m_spi.writeBytes(reinterpret_cast<const uint8_t*>(text), length);
   endTransfer();
   show();
 }
