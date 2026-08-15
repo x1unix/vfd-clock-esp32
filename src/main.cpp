@@ -1,16 +1,20 @@
 #include <Arduino.h>
 #include <DHT.h>
 #include <DHT_U.h>
+#include <ctime>
+#include <sys/time.h>
 #include "Adafruit_Sensor.h"
 #include "config.h"
+#include "state.h"
 #include "main.h"
 #include "vfd.h"
 #include "sprites.h"
 #include "utils.h"
 
+static_assert(sizeof(std::time_t) == 8, "64-bit time_t is required");
+
 static State g_state = {
   .isLedOn = true,
-  .showSemicolon = true
 };
 
 // --- Timers ---
@@ -49,43 +53,54 @@ void dhtUpdate(Timer*) {
   g_state.humidity = event.relative_humidity;
 }
 
+void clockReportError(uint8_t code) {
+  g_state.clockState |= CLOCK_ERR;
+  char buf[] = { 0, 0, 0 };
+  renderNumber(code, '0', buf, 2);
+  g_vfd.write(0, "ERR");
+  g_vfd.write(3, buf);
+}
+
 void clockUpdate(Timer*) {
-  g_vfd.write(2, g_state.showSemicolon ? ':' : ' ');
-  g_state.showSemicolon = !g_state.showSemicolon;
+  // TODO: use setenv() and tzset() when BLE is implemented.
 
-  bool minute_updated = !g_state.isInitialized;
-  bool hour_updated = !g_state.isInitialized;
-
-  g_state.seconds++;
-  if (g_state.seconds == 60) {
-    g_state.seconds = 0;
-    g_state.minutes++;
-    minute_updated = true;
-  }
-  if (g_state.minutes == 60) {
-    g_state.hours++;
-    g_state.minutes = 0;
-    minute_updated = true;
-    hour_updated = true;
+  timeval tv{};
+  if (gettimeofday(&tv, nullptr)) {
+    clockReportError(0x1);
+    return;
   }
 
-  if (g_state.hours == 24) {
-    g_state.hours = 0;
-    g_state.minutes = 0;
-    hour_updated = true;
-    minute_updated = true;
+  // Store absolute time in state, will be needed to report via BLE.
+  g_state.time = tv;
+  time_t timestamp = tv.tv_sec;
+  tm localTime{};
+  if (localtime_r(&timestamp, &localTime) == nullptr) {
+    clockReportError(0x2);
+    return;
   }
 
+  // Timer fires no sooner than every second, therefore always repaint colon.
+  const bool showSemicolon = (tv.tv_sec % 2) == 0;
+  g_vfd.write(2, showSemicolon ? ':' : ' ');
+
+  // uint32_t is needed as renderNumber only supports unsigned.
+  const uint32_t hour = localTime.tm_hour;
+  const uint32_t mins = localTime.tm_min;
+
+  // Repaint what's changed.
   char buff[3] = { 0, 0, 0 };
-  if (hour_updated) {
-    renderNumber(g_state.hours, '0', buff, 2);
+  if (g_state.updateHours(hour)) {
+    renderNumber(hour, '0', buff, 2);
     g_vfd.write(0, buff);
   }
 
-  if (minute_updated) {
-    renderNumber(g_state.minutes, '0', buff, 2);
+  if (g_state.updateMinutes(mins)) {
+    renderNumber(mins, '0', buff, 2);
     g_vfd.write(3, buff);
   }
+
+  // Reset error state
+  g_state.clockState &= ~CLOCK_ERR;
 
   if (g_state.minutes > 0) {
     // Demo: reduce brightness
