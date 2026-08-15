@@ -146,7 +146,7 @@ void loop() {
   const uint32_t now = millis();
   for (Timer* timer : g_timers) {
     if (timer != nullptr) {
-      timer->tick(now);
+      timer->tick();
     }
   }
 }

@@ -38,11 +38,12 @@ void Timer::setInterval(uint32_t interval) {
   m_interval = interval;
 }
 
-bool Timer::tick(uint32_t now) {
+bool Timer::tick() {
   if (!m_running || m_callback == nullptr) {
     return false;
   }
 
+  const uint32_t now = millis();
   uint32_t dt = now - m_prevMillis;
   if (dt < m_interval) {
     return false;

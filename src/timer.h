@@ -48,5 +48,5 @@ public:
   /**
    * Checks time elapsed and returns whether timer has ticked.
    */
-  bool tick(uint32_t now);
+  bool tick();
 };
