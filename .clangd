@@ -7,6 +7,9 @@ CompileFlags:
     - -mlongcalls
     - -fno-tree-switch-conversion
     - -fstrict-volatile-bitfields
+    - -mdisable-hardware-atomics
+    - -mfix-esp32-psram-cache-issue
+    - -mfix-esp32-psram-cache-strategy=*
 
 Diagnostics:
   ClangTidy:
