@@ -1,4 +1,11 @@
-#include "utils.h"
+#include "text.h"
+
+/**
+ * Formats and writes a number into a given buffer.
+ * Number is padded with `pad` if it's shorter than `width`.
+ *
+ * Note: output is not zero-terminated. Caller is responsible to provide a buffer with enough capacity.
+ */
 bool renderNumber(uint32_t value, char pad, char *buffer, uint8_t width) {
   if (width == 0) {
     return false;
@@ -25,6 +32,13 @@ bool renderNumber(uint32_t value, char pad, char *buffer, uint8_t width) {
   return true;
 }
 
+/**
+ * Format temperature in format "+12.3" and write into a given buffer.
+ *
+ * Temperature value is padded with " " if it's less than 10.
+ * 
+ * Note: output is not zero-terminated.
+ */
 bool formatTemp(float temperature, char *buffer) {
   if (!std::isfinite(temperature) || temperature < -40.0f || temperature > 80.0f) {
     buffer[0] = ' ';
@@ -32,7 +46,6 @@ bool formatTemp(float temperature, char *buffer) {
     buffer[2] = '-';
     buffer[3] = '.';
     buffer[4] = '-';
-    buffer[5] = '\0';
     return false;
   }
 
@@ -51,6 +64,5 @@ bool formatTemp(float temperature, char *buffer) {
   }
   buffer[3] = '.';
   buffer[4] = static_cast<char>('0' + tenths % 10);
-  buffer[5] = '\0';
   return true;
 }

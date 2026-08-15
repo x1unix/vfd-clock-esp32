@@ -38,6 +38,10 @@ void Timer::setInterval(uint32_t interval) {
   m_interval = interval;
 }
 
+void Timer::setup(Timer* t) {
+  setup(&t, 1);
+}
+
 bool Timer::tick() {
   if (!m_running || m_callback == nullptr) {
     return false;

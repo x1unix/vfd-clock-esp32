@@ -11,3 +11,7 @@ bool State::updateMinutes(uint32_t newVal) {
   minutes = newVal;
   return changed;
 }
+
+bool State::isDisplayingNotification() {
+  return notification.messageLen != 0;
+}

@@ -46,6 +46,11 @@ public:
   }
 
   /**
+   * Start a single timer
+   */
+  static void setup(Timer *t);
+
+  /**
    * Checks time elapsed and returns whether timer has ticked.
    */
   bool tick();

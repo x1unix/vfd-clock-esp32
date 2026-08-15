@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <DHT.h>
 #include <DHT_U.h>
+#include <array>
+#include <cstdint>
 #include <ctime>
 #include <sys/time.h>
 #include "Adafruit_Sensor.h"
@@ -9,7 +11,7 @@
 #include "main.h"
 #include "vfd.h"
 #include "sprites.h"
-#include "utils.h"
+#include "text.h"
 
 static_assert(sizeof(std::time_t) == 8, "64-bit time_t is required");
 
@@ -101,6 +103,7 @@ void clockUpdate(Timer*) {
 
   // Reset error state
   g_state.clockState &= ~CLOCK_ERR;
+  g_state.isInitialized = true;
 
   if (g_state.minutes > 0) {
     // Demo: reduce brightness
@@ -118,30 +121,126 @@ void slideshowUpdate(Timer*) {
       }
     case SlideState::Temperature:
       {
-        char buff[6] = { 0, 0, 0, 0, 0, 0 };  // shared for temp and humidity
+        std::array<char, SIZE_SEGMENT_WIDTH> buf;
+        buf.fill(' ');
+
         float f_humidity = g_state.humidity;
         if (!isnan(f_humidity) && f_humidity >= 0.0f && f_humidity <= 100.0f) {
           uint8_t u_humidity = (uint8_t)f_humidity;
-          renderNumber(u_humidity, ' ', buff, 2);
+          renderNumber(u_humidity, ' ', buf.data() + BUF_POS_HUMIDITY_TEXT, 2);
         }
-        g_vfd.write(13, buff);
 
-        formatTemp(g_state.temperature, buff);
-        g_vfd.write(6, buff);
+        formatTemp(g_state.temperature, buf.data() + BUF_POS_TEMP_TEXT);
 
-        // Render icons
-        g_vfd.write(11, 2);
-        g_vfd.write(15, 3);
+        // Icons
+        buf[BUF_POS_TEMP_ICON] = 2;      // temperature
+        buf[BUF_POS_HUMIDITY_ICON] = 3;  // humidity
 
+        g_vfd.write(WATCH_SEGMENT_WIDTH, buf.data(), buf.size());
         g_state.slide = SlideState::Date;
         break;
       }
   }
 }
 
-static Timer* g_timers[] = {
-  &g_ledTimer, &g_dhtTimer, &g_clockTimer, &g_slideshowTimer
+// demo timer to simulate appearing notification.
+static Timer g_demoTextTimer(3 * SECOND, demoTextEnter, false);
+static Timer g_notificationTimer(5 * SECOND, onNotificationAnimationFrame, false);
+
+// Timers for routines running during regular mode.
+// Notification animation timer is managed separately.
+static Timer* g_watchDisplayTimers[] = {
+  &g_ledTimer,
+  &g_dhtTimer,
+  &g_clockTimer,
+  &g_slideshowTimer,
 };
+
+// stubs to debug UI for incoming notifications.
+void demoTextEnter(Timer* t) {
+  // This is oneshot timer.
+  t->stop();
+
+  // Stop rendering UI
+  g_ledTimer.stop();
+  g_clockTimer.stop();
+  g_slideshowTimer.stop();
+
+  // set state
+  g_state.notification = {
+    .messagePtr = "Slack: Joe Doe - Message",
+    .messageLen = 24,
+    .isStatic = true,
+  };
+
+  // schedule animation
+  g_state.notification.painter = g_state.notification.messageLen > DISPLAY_DIGITS ? scrollNotificationRenderer : staticNotificationRenderer;
+  g_notificationTimer.reset();
+  Timer::setup(&g_notificationTimer);
+}
+
+void onNotificationAnimationFrame(Timer* t) {
+  if (g_state.notification.painter == nullptr) {
+    t->stop();
+    g_state.isInitialized = false;
+    g_slideshowTimer.reset();
+    g_clockTimer.reset();
+
+    // cleanup display
+    char buff[DISPLAY_DIGITS] = {};
+    for (uint8_t i = 0; i < DISPLAY_DIGITS; i++) {
+      buff[i] = ' ';
+    }
+    g_vfd.write(0, buff, DISPLAY_DIGITS);
+
+    Timer::setup(g_watchDisplayTimers);
+    return;
+  }
+
+  const auto nextState = g_state.notification.painter(t, g_vfd, g_state.notification);
+  g_state.notification = nextState;
+}
+
+NotificationState staticNotificationRenderer(Timer* t, vfd::Display& d, NotificationState state) {
+  t->setInterval(5 * SECOND);
+
+  const auto padCount = DISPLAY_DIGITS - state.messageLen;
+  // TODO: center text
+  char buf[DISPLAY_DIGITS] = {};
+  for (size_t i = 0; i < padCount; i++) {
+    // Fill empty space.
+    buf[DISPLAY_DIGITS - i - 1] = ' ';
+  }
+
+  // TODO: memcpy ?
+  for (size_t i = 0; i < state.messageLen; i++) {
+    buf[i] = state.messagePtr[i];
+  }
+
+  d.write(0, buf, DISPLAY_DIGITS);
+
+  // afaik state is copied here.
+  state.painter = nullptr;
+  return state;
+}
+
+NotificationState scrollNotificationRenderer(Timer* t, vfd::Display& d, NotificationState state) {
+  if (state.offset == 0) {
+    t->setInterval(500);
+  }
+
+  if (state.messageLen - state.offset < DISPLAY_DIGITS) {
+    // End animation on scroll end
+    state.painter = nullptr;
+    return state;
+  }
+
+  // Scroll one char per frame
+  const char* chunk = state.messagePtr + state.offset;  // skip n bytes
+  d.write(0, chunk, DISPLAY_DIGITS);
+  state.offset++;
+  return state;
+}
 
 void setup() {
   ledInit();
@@ -153,13 +252,17 @@ void setup() {
     g_vfd.loadGlyph(slot, cgram_sprites[slot]);
   }
 
-  Timer::setup(g_timers);
+  g_notificationTimer.stop();
+  g_demoTextTimer.reset();  // configured and scheduled separately
+  Timer::setup(g_watchDisplayTimers);
   g_state.isInitialized = true;
 }
 
 void loop() {
   const uint32_t now = millis();
-  for (Timer* timer : g_timers) {
+  g_demoTextTimer.tick();
+  g_notificationTimer.tick();
+  for (Timer* timer : g_watchDisplayTimers) {
     if (timer != nullptr) {
       timer->tick();
     }

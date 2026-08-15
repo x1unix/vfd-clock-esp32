@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <sys/time.h>
+#include "timer.h"
+#include "vfd.h"
 
 enum class SlideState : uint8_t {
   Date = 0,
@@ -10,7 +12,20 @@ enum class SlideState : uint8_t {
 constexpr uint8_t CLOCK_SET = 0x1;
 constexpr uint8_t CLOCK_ERR = 0x2;
 
+struct NotificationState;
+
+using Painter = NotificationState(Timer* t, vfd::Display& d, NotificationState state);
+
+struct NotificationState {
+  Painter* painter;   // handler to render notification frame. Returns state with next renderer.
+  char* messagePtr;   // pointer to message string. not null terminated.
+  size_t messageLen;  // length. Used instead of null terminator.
+  size_t offset;      // If message is longer that display cell count, indicated skipped chars count.
+  bool isStatic;      // whether message is not on heap
+};
+
 struct State {
+  NotificationState notification;
   SlideState slide;
   bool isLedOn;
   bool isInitialized;
@@ -26,4 +41,5 @@ struct State {
 
   bool updateHours(uint32_t newVal);
   bool updateMinutes(uint32_t newVal);
+  bool isDisplayingNotification();
 };
