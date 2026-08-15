@@ -103,7 +103,7 @@ void clockUpdate(Timer*) {
 
   // Reset error state
   g_state.clockState &= ~CLOCK_ERR;
-  g_state.isInitialized = true;
+  g_state.repaintWatchScreen = true;
 
   if (g_state.minutes > 0) {
     // Demo: reduce brightness
@@ -181,12 +181,7 @@ void demoTextEnter(Timer* t) {
 
 void onNotificationAnimationFrame(Timer* t) {
   if (g_state.notification.painter == nullptr) {
-    if (!g_state.notification.isStatic) {
-      free(g_state.notification.messagePtr);
-    }
-
-    t->stop();
-    g_state.isInitialized = false;
+    g_state.cleanNotification();
     g_slideshowTimer.reset();
     g_clockTimer.reset();
 
@@ -259,7 +254,7 @@ void setup() {
   g_notificationTimer.stop();
   g_demoTextTimer.reset();  // configured and scheduled separately
   Timer::setup(g_watchDisplayTimers);
-  g_state.isInitialized = true;
+  g_state.repaintWatchScreen = true;
 }
 
 void loop() {

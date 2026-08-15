@@ -28,7 +28,7 @@ struct State {
   NotificationState notification;
   SlideState slide;
   bool isLedOn;
-  bool isInitialized;
+  bool repaintWatchScreen;
 
   // TODO: store timezone data set by BLE
   uint8_t clockState;
@@ -42,4 +42,9 @@ struct State {
   bool updateHours(uint32_t newVal);
   bool updateMinutes(uint32_t newVal);
   bool isDisplayingNotification();
+
+  /**
+   * Reset notification state and cleanup resources.
+   */
+  void cleanNotification();
 };
