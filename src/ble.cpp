@@ -1,13 +1,27 @@
+#include <BLE2902.h>
 #include <BLECharacteristic.h>
 #include <BLEDevice.h>
+#include <BLEUUID.h>
+#include <esp32-hal-log.h>
+#include <sys/time.h>
 #include "ble.h"
-#include "BLEUUID.h"
+#include "utils/datetime.h"
 
 BLEDateTimeHandler::BLEDateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_CT), BLE_CHAR_RWN) {}
 
 bool BLEDateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
-  m_charDateTime.setCallbacks(this);
+  if (srv == nullptr || adv == nullptr) {
+    return false;
+  }
+
   m_svc = srv->createService(BLEUUID(SERVICE_ID));
+  if (m_svc == nullptr) {
+    return false;
+  }
+
+  m_charDateTime.setCallbacks(this);
+  m_charDateTime.addDescriptor(&m_clientConfig);
+  refreshCurrentTime(&m_charDateTime);
   m_svc->addCharacteristic(&m_charDateTime);
   if (!m_svc->start()) {
     return false;
@@ -17,16 +31,65 @@ bool BLEDateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
   return true;
 }
 
+bool BLEDateTimeHandler::refreshCurrentTime(BLECharacteristic* chr) {
+  if (chr == nullptr) {
+    return false;
+  }
+
+  timeval currentTime = {};
+  if (gettimeofday(&currentTime, nullptr) != 0) {
+    return false;
+  }
+
+  datetime::CurrentTime value = {};
+  if (!datetime::timevalToCurrentTime(currentTime, m_adjustReason, value)) {
+    return false;
+  }
+
+  const auto encoded = datetime::encodeCurrentTime(value);
+  chr->setValue(encoded.data(), encoded.size());
+  return true;
+}
+
+bool BLEDateTimeHandler::consumeClockUpdate() {
+  return m_clockUpdated.exchange(false, std::memory_order_acquire);
+}
+
 void BLEDateTimeHandler::onRead(BLECharacteristic* chr) {
-  // TODO: implement
+  if (chr == &m_charDateTime && !refreshCurrentTime(chr)) {
+    log_e("Failed to read current system time");
+  }
 }
 
 void BLEDateTimeHandler::onWrite(BLECharacteristic* chr) {
-  // TODO: implement
+  if (chr != &m_charDateTime) {
+    return;
+  }
+
+  datetime::CurrentTime currentTime = {};
+  timeval newTime = {};
+  if (!datetime::decodeCurrentTime(chr->getData(), chr->getLength(), currentTime) || !datetime::currentTimeToTimeval(currentTime, newTime)) {
+    log_w("Ignoring invalid Current Time value");
+    refreshCurrentTime(chr);
+    return;
+  }
+
+  if (settimeofday(&newTime, nullptr) != 0) {
+    log_e("Failed to set system time");
+    refreshCurrentTime(chr);
+    return;
+  }
+
+  m_adjustReason = currentTime.adjustReason;
+  m_clockUpdated.store(true, std::memory_order_release);
+  refreshCurrentTime(chr);
+  chr->notify();
 }
 
 void BLEDateTimeHandler::onNotify(BLECharacteristic* chr) {
-  // TODO: implement
+  if (chr == &m_charDateTime && !refreshCurrentTime(chr)) {
+    log_e("Failed to refresh Current Time notification");
+  }
 }
 
 
@@ -72,4 +135,8 @@ bool BLEWatchService::setup() {
 
   m_isInitialized = true;
   return true;
+}
+
+bool BLEWatchService::consumeClockUpdate() {
+  return m_dtCtrl.consumeClockUpdate();
 }

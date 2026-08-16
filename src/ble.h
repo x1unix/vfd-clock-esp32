@@ -1,10 +1,13 @@
 #pragma once
 
+#include <BLE2902.h>
 #include <BLEAdvertising.h>
 #include <BLECharacteristic.h>
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
+#include <atomic>
+#include <cstdint>
 
 constexpr const char* BLE_DEVICE_NAME = "VfdTime Mark I";
 
@@ -44,6 +47,11 @@ class BLEDateTimeHandler : BLECharacteristicCallbacks {
 private:
   BLEService* m_svc = nullptr;
   BLECharacteristic m_charDateTime;
+  BLE2902 m_clientConfig;
+  std::atomic_bool m_clockUpdated = false;
+  uint8_t m_adjustReason = 0;
+
+  bool refreshCurrentTime(BLECharacteristic* chr);
 public:
   static constexpr const uint16_t SERVICE_ID = 0x1805;               // Current time service
   static constexpr const uint16_t CHAR_ID_CT = 0x2A2B;               // Current time (date + time)
@@ -51,6 +59,7 @@ public:
 
   BLEDateTimeHandler();
   bool setup(BLEServer* srv, BLEAdvertising* adv);
+  bool consumeClockUpdate();
   void onRead(BLECharacteristic* chr) override;
   void onWrite(BLECharacteristic* chr) override;
   void onNotify(BLECharacteristic* chr) override;
@@ -74,6 +83,7 @@ private:
 public:
   BLEWatchService() = default;
   bool setup();
+  bool consumeClockUpdate();
 
   // Prevent copy
   BLEWatchService(const BLEWatchService&) = delete;
