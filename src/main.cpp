@@ -119,7 +119,8 @@ void slideshowUpdate(Timer*) {
   switch (g_state.slide) {
     case SlideState::Date:
       {
-        g_vfd.write(5, " Wed 12 Aug");
+        // g_vfd.write(5, " Wed 12 Aug");
+        g_vfd.write(5, " -Set Date-");
         g_state.slide = SlideState::Temperature;
         break;
       }
