@@ -5,13 +5,16 @@
 #include <cstdint>
 #include <ctime>
 #include <sys/time.h>
-#include "Adafruit_Sensor.h"
+#include <Adafruit_Sensor.h>
 #include "config.h"
+#include "esp32-hal.h"
 #include "state.h"
 #include "main.h"
 #include "vfd.h"
 #include "sprites.h"
 #include "text.h"
+#include "ble.h"
+
 
 static_assert(sizeof(std::time_t) == 8, "64-bit time_t is required");
 
@@ -26,6 +29,7 @@ static Timer g_clockTimer(SECOND, clockUpdate, true);
 static Timer g_slideshowTimer(5 * SECOND, slideshowUpdate, true);
 
 // --- Peripherals ---
+static BLEWatchService g_ble;
 static DHT_Unified g_dht(PIN_DHT22, DHT22);
 static vfd::Display g_vfd(DISPLAY_DIGITS, vfd::Pins{
                                             .din = VFD_DIN_PIN,
@@ -251,8 +255,13 @@ void setup() {
     g_vfd.loadGlyph(slot, cgram_sprites[slot]);
   }
 
+  if (!g_ble.setup()) {
+    g_vfd.write(0, "BLE init error");
+    delay(5 * SECOND);
+  }
+
   g_notificationTimer.stop();
-  g_demoTextTimer.reset();  // configured and scheduled separately
+  // g_demoTextTimer.reset();  // configured and scheduled separately
   Timer::setup(g_watchDisplayTimers);
   g_state.repaintWatchScreen = true;
 }
