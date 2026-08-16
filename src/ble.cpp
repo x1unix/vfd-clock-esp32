@@ -1,6 +1,6 @@
+#include <BLECharacteristic.h>
+#include <BLEDevice.h>
 #include "ble.h"
-#include "BLECharacteristic.h"
-#include "BLEDevice.h"
 
 BLEDateTimeHandler::BLEDateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_TIME), BLE_CHAR_RWN) {}
 

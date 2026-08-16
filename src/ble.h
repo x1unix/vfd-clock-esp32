@@ -1,19 +1,12 @@
 #pragma once
 
-#include "BLEAdvertising.h"
-#include "BLECharacteristic.h"
+#include <BLEAdvertising.h>
+#include <BLECharacteristic.h>
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
 
 constexpr const char* BLE_DEVICE_NAME = "VfdTime Mark I";
-
-// constexpr const uint16_t BLE_TIME_SVC_ID = 0x1805;
-// constexpr const uint16_t BLE_TIME_CHAR_ID = 0x2A2B;
-// constexpr const uint16_t BLE_TZ_CHAR_ID = 0x2A2B;
-
-// constexpr const char* BLE_NOTIF_SVC_UUID = "c180e15e-6fc4-cafe-babe-0d2f83b57200";
-// constexpr const char* BLE_CHAR_PUSHMSG_UUID = "c180e15e-6fc4-cafe-babe-0d2f83b57202";
 
 constexpr uint32_t BLE_CHAR_WO = BLECharacteristic::PROPERTY_WRITE;
 constexpr uint32_t BLE_CHAR_RWN = BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_NOTIFY;

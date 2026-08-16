@@ -23,6 +23,7 @@ Cheap and disgusting, used for prototyping. Will be replaced later with a decent
 ### Coding Standards
 
 - Adhere to `.clang-format` defined in the root of the repo.
+- Imports: thirdparty or stdlib is `#include <...>`, own code is `#include "..."`.
 - For class members, use `m_` prefix.
 
 ### Sources
