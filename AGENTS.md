@@ -17,3 +17,14 @@ Library for display is in @lib/vfd.
 DHT22 temperature and humidity sensor.
 
 Cheap and disgusting, used for prototyping. Will be replaced later with a decent part.
+
+## Instructions
+
+### Coding Standards
+
+- Adhere to `.clang-format` defined in the root of the repo.
+- For class members, use `m_` prefix.
+
+### Sources
+
+Bluetooth assigned numbers: https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/
