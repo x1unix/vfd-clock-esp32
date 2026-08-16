@@ -3,7 +3,7 @@
 #include "ble.h"
 #include "BLEUUID.h"
 
-BLEDateTimeHandler::BLEDateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_TIME), BLE_CHAR_RWN) {}
+BLEDateTimeHandler::BLEDateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_CT), BLE_CHAR_RWN) {}
 
 bool BLEDateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
   m_svc = srv->createService(BLEUUID(SERVICE_ID));

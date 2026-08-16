@@ -35,16 +35,19 @@ public:
 
 
 /**
- * Manages date and time characteristics
+ * Manages date and time characteristics.
+ *
+ * Exposes a standard current time service and uses current time characteristic to set time.
+ * Standard requires to implement both read, write and notify.
  */
 class BLEDateTimeHandler : BLECharacteristicCallbacks {
 private:
   BLEService* m_svc = nullptr;
   BLECharacteristic m_charDateTime;
 public:
-  static constexpr const uint16_t SERVICE_ID = 0x1805;
-  static constexpr const uint16_t CHAR_ID_TIME = 0x2A2B;
-  static constexpr const uint16_t CHAR_ID_TZ = 0x2A2B;
+  static constexpr const uint16_t SERVICE_ID = 0x1805;         // Current time service
+  static constexpr const uint16_t CHAR_ID_CT = 0x2A2B;         // Current time (date + time)
+  static constexpr const uint16_t CHAR_ID_LOCALTIME = 0x2A0F;  // Local time info (tz + DST), unused.
 
   BLEDateTimeHandler();
   bool setup(BLEServer* srv, BLEAdvertising* adv);
