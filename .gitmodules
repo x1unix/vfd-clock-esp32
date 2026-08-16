@@ -1,0 +1,3 @@
+[submodule "docs/bluetooth-sig-public"]
+	path = docs/bluetooth-sig-public
+	url = https://bitbucket.org/bluetooth-SIG/public.git

@@ -28,4 +28,4 @@ Cheap and disgusting, used for prototyping. Will be replaced later with a decent
 
 ### Sources
 
-Bluetooth assigned numbers: https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/
+See @docs

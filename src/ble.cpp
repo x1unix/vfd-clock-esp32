@@ -6,6 +6,7 @@
 BLEDateTimeHandler::BLEDateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_CT), BLE_CHAR_RWN) {}
 
 bool BLEDateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
+  m_charDateTime.setCallbacks(this);
   m_svc = srv->createService(BLEUUID(SERVICE_ID));
   m_svc->addCharacteristic(&m_charDateTime);
   if (!m_svc->start()) {
@@ -32,6 +33,7 @@ void BLEDateTimeHandler::onNotify(BLECharacteristic* chr) {
 BLEWatchHandler::BLEWatchHandler() : m_charPush(CHAR_ID_PUSHMSG, BLE_CHAR_RWN) {}
 
 bool BLEWatchHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
+  m_charPush.setCallbacks(this);
   m_svc = srv->createService(SERVICE_ID);
   m_svc->addCharacteristic(&m_charPush);
   if (!m_svc->start()) {
