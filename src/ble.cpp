@@ -2,8 +2,47 @@
 #include "BLECharacteristic.h"
 #include "BLEDevice.h"
 
-BLEWatchService::BLEWatchService() : m_charDateTime(BLE_CHAR_DATETIME, BLE_CHAR_WO),
-                                     m_charNotification(BLE_CHAR_PUSHMSG, BLE_CHAR_WO) {
+BLEDateTimeHandler::BLEDateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_TIME), BLE_CHAR_RWN) {}
+
+bool BLEDateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
+  m_svc = srv->createService(BLEUUID(SERVICE_ID));
+  m_svc->addCharacteristic(&m_charDateTime);
+  if (!m_svc->start()) {
+    return false;
+  }
+
+  adv->addServiceUUID(SERVICE_ID);
+  return true;
+}
+
+void BLEDateTimeHandler::onRead(BLECharacteristic* chr) {
+  // TODO: implement
+}
+
+void BLEDateTimeHandler::onWrite(BLECharacteristic* chr) {
+  // TODO: implement
+}
+
+void BLEDateTimeHandler::onNotify(BLECharacteristic* chr) {
+  // TODO: implement
+}
+
+
+BLEWatchHandler::BLEWatchHandler() : m_charPush(CHAR_ID_PUSHMSG, BLE_CHAR_RWN) {}
+
+bool BLEWatchHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
+  m_svc = srv->createService(SERVICE_ID);
+  m_svc->addCharacteristic(&m_charPush);
+  if (!m_svc->start()) {
+    return false;
+  }
+
+  adv->addServiceUUID(SERVICE_ID);
+  return true;
+}
+
+void BLEWatchHandler::onWrite(BLECharacteristic* chr) {
+  // TODO: implement
 }
 
 bool BLEWatchService::setup() {
@@ -12,11 +51,23 @@ bool BLEWatchService::setup() {
   }
 
   m_bleServer = BLEDevice::createServer();
-  m_bleSvc = m_bleServer->createService(BLE_SERVICE_UUID);
   m_bleServer->advertiseOnDisconnect(true);
+  BLEAdvertising* adv = BLEDevice::getAdvertising();
 
-  m_bleSvc->addCharacteristic(&m_charDateTime);
-  m_bleSvc->addCharacteristic(&m_charNotification);
+  if (!m_dtCtrl.setup(m_bleServer, adv)) {
+    return false;
+  }
+
+  if (!m_watchCtrl.setup(m_bleServer, adv)) {
+    return false;
+  }
+
+
+  adv->setScanResponse(true);
+  adv->setMinPreferred(0x06);  // functions that help with iPhone connections issue
+  adv->setMaxPreferred(0x12);
+  BLEDevice::startAdvertising();
+
   m_isInitialized = true;
   return true;
 }
