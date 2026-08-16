@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VFD Watch Time Sync</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #111;
+      color: #eee;
+    }
+
+    body {
+      display: grid;
+      min-height: 100vh;
+      margin: 0;
+      place-items: center;
+    }
+
+    main {
+      width: min(28rem, calc(100% - 3rem));
+      padding: 2rem;
+      border: 1px solid #333;
+      border-radius: 0.75rem;
+      background: #191919;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 1.5rem;
+    }
+
+    time {
+      display: block;
+      margin: 1.5rem 0;
+      font: 2rem ui-monospace, monospace;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    button {
+      padding: 0.65rem 1rem;
+      border: 0;
+      border-radius: 0.4rem;
+      background: #57b35c;
+      color: #071508;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    #status {
+      min-height: 1.5em;
+      margin-bottom: 0;
+      color: #aaa;
+    }
+
+    #status.error {
+      color: #ff8989;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>VFD Watch Time Sync</h1>
+    <p>The watch will be set to this device's local date and time.</p>
+    <time id="local-time"></time>
+    <div class="actions">
+      <button id="connect" type="button">Connect watch</button>
+      <button id="set-time" type="button" disabled>Set time</button>
+    </div>
+    <p id="status" role="status" aria-live="polite">Checking Web Bluetooth support…</p>
+  </main>
+
+  <script>
+    "use strict";
+
+    const CURRENT_TIME_SERVICE = 0x1805;
+    const CURRENT_TIME_CHARACTERISTIC = 0x2a2b;
+    const ADJUST_REASON_EXTERNAL_REFERENCE = 1 << 1;
+
+    const connectButton = document.querySelector("#connect");
+    const setTimeButton = document.querySelector("#set-time");
+    const localTime = document.querySelector("#local-time");
+    const status = document.querySelector("#status");
+
+    let watch = null;
+    let currentTimeCharacteristic = null;
+
+    function showStatus(message, isError = false) {
+      status.textContent = message;
+      status.classList.toggle("error", isError);
+    }
+
+    function updateLocalTime() {
+      const now = new Date();
+      localTime.dateTime = now.toISOString();
+      localTime.textContent = now.toLocaleString();
+    }
+
+    function encodeCurrentTime(date) {
+      const value = new ArrayBuffer(10);
+      const bytes = new DataView(value);
+
+      bytes.setUint16(0, date.getFullYear(), true);
+      bytes.setUint8(2, date.getMonth() + 1);
+      bytes.setUint8(3, date.getDate());
+      bytes.setUint8(4, date.getHours());
+      bytes.setUint8(5, date.getMinutes());
+      bytes.setUint8(6, date.getSeconds());
+      bytes.setUint8(7, date.getDay() || 7);
+      bytes.setUint8(8, Math.floor(date.getMilliseconds() * 256 / 1000));
+      bytes.setUint8(9, ADJUST_REASON_EXTERNAL_REFERENCE);
+
+      return value;
+    }
+
+    function onDisconnected() {
+      currentTimeCharacteristic = null;
+      setTimeButton.disabled = true;
+      connectButton.disabled = false;
+      connectButton.textContent = "Reconnect watch";
+      showStatus("Watch disconnected.");
+    }
+
+    async function connectWatch() {
+      connectButton.disabled = true;
+      showStatus("Choose the watch in the Bluetooth device picker…");
+
+      try {
+        if (watch === null) {
+          watch = await navigator.bluetooth.requestDevice({
+            // filters: [{ services: [CURRENT_TIME_SERVICE] }],
+            acceptAllDevices: true,
+            optionalServices: [CURRENT_TIME_SERVICE, 'battery_service', 'device_information', 'generic_access']
+          });
+          watch.addEventListener("gattserverdisconnected", onDisconnected);
+        }
+
+        const server = await watch.gatt.connect();
+        const service = await server.getPrimaryService(CURRENT_TIME_SERVICE);
+        currentTimeCharacteristic = await service.getCharacteristic(CURRENT_TIME_CHARACTERISTIC);
+
+        connectButton.textContent = "Connected";
+        setTimeButton.disabled = false;
+        showStatus(`Connected to ${watch.name || "watch"}.`);
+      } catch (error) {
+        connectButton.disabled = false;
+        showStatus(error.message || String(error), true);
+      }
+    }
+
+    async function setWatchTime() {
+      if (currentTimeCharacteristic === null) {
+        showStatus("Connect to the watch first.", true);
+        return;
+      }
+
+      setTimeButton.disabled = true;
+      const now = new Date();
+
+      try {
+        const value = encodeCurrentTime(now);
+        if (typeof currentTimeCharacteristic.writeValueWithResponse === "function") {
+          await currentTimeCharacteristic.writeValueWithResponse(value);
+        } else {
+          await currentTimeCharacteristic.writeValue(value);
+        }
+        showStatus(`Watch set to ${now.toLocaleString()}.`);
+      } catch (error) {
+        showStatus(error.message || String(error), true);
+      } finally {
+        setTimeButton.disabled = currentTimeCharacteristic === null;
+      }
+    }
+
+    connectButton.addEventListener("click", connectWatch);
+    setTimeButton.addEventListener("click", setWatchTime);
+    updateLocalTime();
+    setInterval(updateLocalTime, 1000);
+
+    if ("bluetooth" in navigator) {
+      connectButton.disabled = false;
+      showStatus("Ready to connect.");
+    } else {
+      connectButton.disabled = true;
+      showStatus("Web Bluetooth is not supported by this browser.", true);
+    }
+  </script>
+</body>
+
+</html>
