@@ -1,6 +1,7 @@
 #include <BLECharacteristic.h>
 #include <BLEDevice.h>
 #include "ble.h"
+#include "BLEUUID.h"
 
 BLEDateTimeHandler::BLEDateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_TIME), BLE_CHAR_RWN) {}
 
@@ -11,7 +12,7 @@ bool BLEDateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
     return false;
   }
 
-  adv->addServiceUUID(SERVICE_ID);
+  adv->addServiceUUID(BLEUUID(SERVICE_ID));
   return true;
 }
 
@@ -61,7 +62,6 @@ bool BLEWatchService::setup() {
   if (!m_watchCtrl.setup(m_bleServer, adv)) {
     return false;
   }
-
 
   adv->setScanResponse(true);
   adv->setMinPreferred(0x06);  // functions that help with iPhone connections issue
