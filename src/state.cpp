@@ -1,15 +1,17 @@
 #include "state.h"
 
-bool State::updateHours(uint32_t newVal) {
-  const bool changed = !repaintWatchScreen || (clockState & CLOCK_ERR) != 0 || newVal != hours;
-  hours = newVal;
-  return changed;
+void State::configureTime(tm newTime) {
+  clockState &= ~CLOCK_ERR;
+  clockState |= CLOCK_SET;
+  time = newTime;
 }
 
-bool State::updateMinutes(uint32_t newVal) {
-  const bool changed = !repaintWatchScreen || (clockState & CLOCK_ERR) != 0 || newVal != minutes;
-  minutes = newVal;
-  return changed;
+bool State::updateTime(tm newTime) {
+  const bool shouldRepaint = repaintWatchScreen || (clockState & CLOCK_ERR) != 0;
+  const bool isChanged = newTime.tm_hour != time.tm_hour || newTime.tm_min != time.tm_min;
+  time = newTime;
+  clockState &= ~CLOCK_ERR;
+  return shouldRepaint || isChanged;
 }
 
 bool State::isDisplayingNotification() {

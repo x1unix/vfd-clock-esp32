@@ -76,8 +76,6 @@ void clockUpdate(Timer*) {
     return;
   }
 
-  // Store absolute time in state, will be needed to report via BLE.
-  g_state.time = tv;
   time_t timestamp = tv.tv_sec;
   tm localTime{};
   if (localtime_r(&timestamp, &localTime) == nullptr) {
@@ -86,42 +84,43 @@ void clockUpdate(Timer*) {
   }
 
   // Timer fires no sooner than every second, therefore always repaint colon.
-  const bool showSemicolon = (tv.tv_sec % 2) == 0;
-  g_vfd.write(2, showSemicolon ? ':' : ' ');
+  const char colonChar = (tv.tv_sec % 2) == 0 ? ':' : ' ';
+  const bool isChanged = g_state.updateTime(localTime);
+  if (!isChanged) {
+    // Just redraw colon
+    g_vfd.write(2, colonChar);
+    return;
+  }
+
+  // Repaint on change.
+  char buf[WATCH_SEGMENT_WIDTH + 1] = {};
+  buf[2] = colonChar;
 
   // uint32_t is needed as renderNumber only supports unsigned.
   const uint32_t hour = localTime.tm_hour;
   const uint32_t mins = localTime.tm_min;
 
-  // Repaint what's changed.
-  char buff[3] = { 0, 0, 0 };
-  if (g_state.updateHours(hour)) {
-    renderNumber(hour, '0', buff, 2);
-    g_vfd.write(0, buff);
-  }
-
-  if (g_state.updateMinutes(mins)) {
-    renderNumber(mins, '0', buff, 2);
-    g_vfd.write(3, buff);
-  }
-
-  // Reset error state
-  g_state.clockState &= ~CLOCK_ERR;
-  g_state.repaintWatchScreen = true;
-
-  if (g_state.minutes > 0) {
-    // Demo: reduce brightness
-    g_vfd.setBrightness(0x80);
-  }
+  renderNumber(hour, '0', buf, 2);
+  renderNumber(mins, '0', buf + 3, 2);
+  g_vfd.write(0, buf);
 }
 
 void slideshowUpdate(Timer*) {
   switch (g_state.slide) {
     case SlideState::Date:
       {
-        // g_vfd.write(5, " Wed 12 Aug");
-        g_vfd.write(5, " -Set Date-");
         g_state.slide = SlideState::Temperature;
+        if ((g_state.clockState & CLOCK_ERR) != 0) {
+          g_vfd.write(5, " Clock Err!");
+          return;
+        }
+
+        if ((g_state.clockState & CLOCK_SET) == 0) {
+          g_vfd.write(5, " -Set Date-");
+          return;
+        }
+
+        g_vfd.write(5, " Wed 12 Aug");
         break;
       }
     case SlideState::Temperature:

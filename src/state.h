@@ -32,19 +32,32 @@ struct State {
 
   // TODO: store timezone data set by BLE
   uint8_t clockState;
-  timeval time;
+  tm time;
   uint32_t hours;
   uint32_t minutes;
 
   float humidity;
   float temperature;
 
-  bool updateHours(uint32_t newVal);
-  bool updateMinutes(uint32_t newVal);
   bool isDisplayingNotification();
 
   /**
    * Reset notification state and cleanup resources.
    */
   void cleanNotification();
+
+  /**
+   * Marks time and date as configured.
+   *
+   * Called when time was updated via BLE.
+   */
+  void configureTime(tm newTime);
+
+  /**
+   * Updates time state from system time.
+   *
+   * Returns whether the screen should be repainted.
+   * Called by clock update task.
+   */
+  bool updateTime(tm newTime);
 };
