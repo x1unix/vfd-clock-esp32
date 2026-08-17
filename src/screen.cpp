@@ -1,8 +1,12 @@
+#include <vfd.h>
 #include "screen.h"
 #include "config.h"
 #include "esp32-hal.h"
 #include "state.h"
 #include "timer.h"
+#include "config.h"
+#include "sprites.h"
+#include "text.h"
 
 ScreenManager::ScreenManager(vfd::Pins vfdPins) : m_vfd(DISPLAY_DIGITS, vfdPins), m_clockTimer(SECOND), m_sidebarTimer(5 * SECOND) {
 }
@@ -41,7 +45,8 @@ void ScreenManager::update(State &state) {
 }
 
 bool ScreenManager::handleAnimation(NotificationState2 &state) {
-  if (state.anim == TextAnimationType::None || state.text.ptr == nullptr) {
+  const std::string_view text = state.text.view();
+  if (state.anim == TextAnimationType::None || text.empty()) {
     return false;
   }
 
@@ -65,12 +70,12 @@ bool ScreenManager::handleAnimation(NotificationState2 &state) {
           return state.persist;
         }
 
-        staticTextFrame(state.text);
+        staticTextFrame(text);
         return true;
       }
     case TextAnimationType::Scroll:
       {
-        const bool ok = scrollTextFrame(state.text, state.scrollOffset);
+        const bool ok = scrollTextFrame(text, state.scrollOffset);
         if (state.persist && !ok) {
           // Scroll back and repeat on next frame.
           state.scrollOffset = 0;
@@ -88,33 +93,33 @@ bool ScreenManager::handleAnimation(NotificationState2 &state) {
   }
 }
 
-void ScreenManager::staticTextFrame(StringRef &txt) {
-  if (txt.len == DISPLAY_DIGITS) {
-    m_vfd.write(0, txt.ptr, txt.len);
+void ScreenManager::staticTextFrame(std::string_view text) {
+  if (text.size() == DISPLAY_DIGITS) {
+    m_vfd.write(0, text.data(), text.size());
     return;
   }
 
   // Align text on center
-  const size_t leftPadding = (DISPLAY_DIGITS - txt.len) / 2;
+  const size_t leftPadding = (DISPLAY_DIGITS - text.size()) / 2;
   for (size_t i = 0; i < DISPLAY_DIGITS; i++) {
     m_notifBuf[i] = ' ';
   }
 
-  for (size_t i = 0; i < txt.len; i++) {
-    m_notifBuf[leftPadding + i] = txt.ptr[i];
+  for (size_t i = 0; i < text.size(); i++) {
+    m_notifBuf[leftPadding + i] = text[i];
   }
 
   m_vfd.write(0, m_notifBuf, DISPLAY_DIGITS);
 }
 
-bool ScreenManager::scrollTextFrame(StringRef &txt, size_t offset) {
-  if (txt.len - offset < DISPLAY_DIGITS) {
+bool ScreenManager::scrollTextFrame(std::string_view text, size_t offset) {
+  if (offset > text.size() || text.size() - offset < DISPLAY_DIGITS) {
     // Reached end
     return false;
   }
 
   // Scroll one char per frame
-  const char *chunk = txt.ptr + offset;  // skip n bytes
+  const char *chunk = text.data() + offset;  // skip n bytes
   m_vfd.write(0, chunk, DISPLAY_DIGITS);
   return true;
 }

@@ -1,17 +1,9 @@
 #include "state.h"
 #include "config.h"
+#include "timer.h"
 #include "esp32-hal.h"
-#include <cstddef>
+#include <utility>
 
-
-StringRef StringRef::fromStatic(char* data) {
-  size_t i = 0;
-  while (data[i] != 0) ++i;
-  return StringRef{
-    .ptr = data,
-    .len = i,
-  };
-}
 
 void State::configureTime(tm newTime) {
   clockState &= ~CLOCK_ERR;
@@ -27,15 +19,10 @@ bool State::updateTime(tm newTime) {
   return shouldRepaint || isChanged;
 }
 
-void State::dispatchNotification(StringRef ref, bool persist) {
-  if (notif.text.isOnHeap && notif.text.ptr != nullptr) {
-    // TODO: should use "delete" instead?
-    free(notif.text.ptr);
-  }
-
-  const bool isScroll = ref.len > DISPLAY_DIGITS;
+void State::dispatchNotification(StringValue text, bool persist) {
+  const bool isScroll = text.view().size() > DISPLAY_DIGITS;
   notif = {
-    .text = ref,
+    .text = std::move(text),
     .anim = isScroll ? TextAnimationType::Scroll : TextAnimationType::Static,
     .persist = persist,
 
@@ -46,11 +33,6 @@ void State::dispatchNotification(StringRef ref, bool persist) {
 }
 
 void State::cleanNotification() {
-  if (notif.text.isOnHeap && notif.text.ptr != nullptr) {
-    // TODO: should use "delete" instead?
-    free(notif.text.ptr);
-  }
-
   notif = {};
 
   // Force redraw elements that usually updated only on change (clock).

@@ -2,19 +2,15 @@
 #include <Arduino.h>
 #include <DHT.h>
 #include <DHT_U.h>
-#include <array>
 #include <cstdint>
 #include <ctime>
+#include <string_view>
 #include <sys/time.h>
 #include <Adafruit_Sensor.h>
 #include "config.h"
-#include "esp32-hal.h"
 #include "state.h"
-#include "main.h"
 #include "vfd.h"
-#include "sprites.h"
-#include "text.h"
-#include "ble.h"
+#include "timer.h"
 
 /**
  * Manages VFD screen device based on application state.
@@ -31,8 +27,8 @@ private:
   void clockUpdate(State &state);
   void clockReportError(State &state, uint8_t code);
   bool handleAnimation(NotificationState2 &state);
-  void staticTextFrame(StringRef &txt);
-  bool scrollTextFrame(StringRef &txt, size_t offset);
+  void staticTextFrame(std::string_view text);
+  bool scrollTextFrame(std::string_view text, size_t offset);
 public:
   ScreenManager(vfd::Pins vfdPins);
   void setup();

@@ -70,7 +70,7 @@ void setup() {
   g_screen.setup();
 
   if (!g_ble.setup()) {
-    g_state.dispatchNotification(StringRef::fromStatic("BLE init error"), false);
+    g_state.dispatchNotification(StringValue::fromStatic("BLE init error"), false);
   }
 
   Timer::setup(g_watchDisplayTimers);
