@@ -19,6 +19,8 @@ void ScreenManager::setup(State &state) {
     m_vfd.loadGlyph(slot, cgram_sprites[slot]);
   }
 
+  m_vfd.setBrightness(0x88);
+
   m_clockTimer.reset();
   m_sidebarTimer.reset();
   clockUpdate(state);
