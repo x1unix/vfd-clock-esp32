@@ -44,7 +44,7 @@ void ScreenManager::update(State &state) {
   }
 }
 
-bool ScreenManager::handleAnimation(NotificationState2 &state) {
+bool ScreenManager::handleAnimation(NotificationState &state) {
   const std::string_view text = state.text.view();
   if (state.anim == TextAnimationType::None || text.empty()) {
     return false;

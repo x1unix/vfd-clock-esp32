@@ -17,7 +17,7 @@ enum TextAnimationType : uint8_t {
   Scroll = 2,
 };
 
-struct NotificationState2 {
+struct NotificationState {
   StringValue text;
   TextAnimationType anim;
   size_t scrollOffset;
@@ -28,7 +28,7 @@ struct NotificationState2 {
 };
 
 struct State {
-  NotificationState2 notif;
+  NotificationState notif;
   SlideState slide;
   bool isLedOn;
   bool repaintWatchScreen;

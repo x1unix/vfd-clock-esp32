@@ -26,7 +26,7 @@ private:
   void slideshowUpdate(State &state);
   void clockUpdate(State &state);
   void clockReportError(State &state, uint8_t code);
-  bool handleAnimation(NotificationState2 &state);
+  bool handleAnimation(NotificationState &state);
   void staticTextFrame(std::string_view text);
   bool scrollTextFrame(std::string_view text, size_t offset);
 public:

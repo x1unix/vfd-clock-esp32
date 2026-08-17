@@ -4,8 +4,10 @@
 #include <BLEUUID.h>
 #include <esp32-hal-log.h>
 #include <sys/time.h>
+#include <utility>
 #include "ble.h"
 #include "utils/datetime.h"
+#include "utils/string_value.h"
 
 BLEDateTimeHandler::BLEDateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_CT), BLE_CHAR_RWN) {}
 
@@ -108,7 +110,12 @@ bool BLEWatchHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
 }
 
 void BLEWatchHandler::onWrite(BLECharacteristic* chr) {
-  // TODO: implement
+  // TODO: wrap payload in StringValue and dispatch notification.
+  std::string str{
+    reinterpret_cast<const char*>(chr->getData()),
+    chr->getLength(),
+  };
+  const auto txt = StringValue::fromOwned(std::move(str));
 }
 
 bool BLEWatchService::setup() {
