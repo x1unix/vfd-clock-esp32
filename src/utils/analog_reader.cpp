@@ -18,10 +18,11 @@ bool AnalogReader8::ready() {
   if (!Timer::intervalCompare(m_interval, now, m_prevMillis)) {
     return false;
   }
+  m_prevMillis = now;
 
   const uint8_t current = analogRead(m_pin) >> 4;
-  if (abs(current - m_prevValue) >= m_hysteresis) {
-    m_prevMillis = now;
+  const int difference = static_cast<int>(current) - static_cast<int>(m_prevValue);
+  if (abs(difference) >= m_hysteresis) {
     m_prevValue = current;
     return true;
   }
