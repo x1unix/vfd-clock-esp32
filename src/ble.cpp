@@ -119,6 +119,7 @@ void BLEWatchHandler::onWrite(BLECharacteristic* chr) {
 }
 
 bool BLEWatchService::setup() {
+  // Uses bluedroid stack. I couldn't get NimBLE to work w/o build hacks.
   if (!BLEDevice::init(BLE_DEVICE_NAME)) {
     return false;
   }
@@ -127,6 +128,8 @@ bool BLEWatchService::setup() {
   m_bleServer->advertiseOnDisconnect(true);
   BLEAdvertising* adv = BLEDevice::getAdvertising();
 
+  // NOTE: callbacks are running on separate core (0).
+  // Main loop runs on core 1.
   if (!m_dtCtrl.setup(m_bleServer, adv)) {
     return false;
   }
