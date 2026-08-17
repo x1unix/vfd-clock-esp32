@@ -16,6 +16,10 @@ private:
 
 public:
   StringValue();
+  StringValue(const StringValue&) = delete;
+  StringValue& operator=(const StringValue&) = delete;
+  StringValue(StringValue&&) noexcept = default;
+  StringValue& operator=(StringValue&&) noexcept = default;
 
   /**
    * Creates a non-owning value. The referenced storage must outlive this object.
