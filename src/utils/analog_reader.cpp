@@ -1,0 +1,34 @@
+#include <Arduino.h>
+#include <cstdlib>
+#include <esp32-hal-adc.h>
+#include <esp32-hal.h>
+#include "analog_reader.h"
+#include "timer.h"
+
+AnalogReader8::AnalogReader8(uint8_t pin, uint8_t hysteresis, uint32_t interval) : m_pin(pin), m_hysteresis(hysteresis), m_interval(interval) {
+}
+
+void AnalogReader8::setup() {
+  m_prevValue = analogRead(m_pin) >> 4;
+  m_prevMillis = millis();
+}
+
+bool AnalogReader8::ready() {
+  const uint32_t now = millis();
+  if (!Timer::intervalCompare(m_interval, now, m_prevMillis)) {
+    return false;
+  }
+
+  const uint8_t current = analogRead(m_pin) >> 4;
+  if (abs(current - m_prevValue) >= m_hysteresis) {
+    m_prevMillis = now;
+    m_prevValue = current;
+    return true;
+  }
+
+  return false;
+}
+
+uint8_t AnalogReader8::read() {
+  return m_prevValue;
+}
