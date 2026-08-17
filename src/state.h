@@ -12,20 +12,46 @@ enum class SlideState : uint8_t {
 constexpr uint8_t CLOCK_SET = 0x1;
 constexpr uint8_t CLOCK_ERR = 0x2;
 
-struct NotificationState;
+struct StringRef {
+  /**
+   * Pointer to a string.
+   */
+  char* ptr;
 
-using Painter = NotificationState(Timer* t, vfd::Display& d, NotificationState state);
+  /**
+   * String length.
+   */
+  size_t len;
 
-struct NotificationState {
-  Painter* painter;   // handler to render notification frame. Returns state with next renderer.
-  char* messagePtr;   // pointer to message string. not null terminated.
-  size_t messageLen;  // length. Used instead of null terminator.
-  size_t offset;      // If message is longer that display cell count, indicated skipped chars count.
-  bool isStatic;      // whether message is not on heap
+  /**
+   * Whether pointer is on heap and should be freed.
+   */
+  bool isOnHeap;
+
+  /**
+   * Create ref from static string.
+   */
+  static StringRef fromStatic(char* data);
+};
+
+enum TextAnimationType : size_t {
+  None = 0,
+  Static = 1,
+  Scroll = 2,
+};
+
+struct NotificationState2 {
+  StringRef text;
+  TextAnimationType anim;
+  size_t scrollOffset;
+  size_t frameCount;
+  bool persist;         // If true, doesn't cleanup text on end.
+  uint32_t speed;       // Scroll speed or how long text is on screen if static.
+  uint32_t prevMillis;  // Timer
 };
 
 struct State {
-  NotificationState notification;
+  NotificationState2 notif;
   SlideState slide;
   bool isLedOn;
   bool repaintWatchScreen;
@@ -33,18 +59,19 @@ struct State {
   // TODO: store timezone data set by BLE
   uint8_t clockState;
   tm time;
-  uint32_t hours;
-  uint32_t minutes;
 
   float humidity;
   float temperature;
-
-  bool isDisplayingNotification();
 
   /**
    * Reset notification state and cleanup resources.
    */
   void cleanNotification();
+
+  /**
+   * Add text notification to display.
+   */
+  void dispatchNotification(StringRef ref, bool oneshot);
 
   /**
    * Marks time and date as configured.

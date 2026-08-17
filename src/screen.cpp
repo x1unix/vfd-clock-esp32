@@ -1,0 +1,212 @@
+#include "screen.h"
+#include "config.h"
+#include "esp32-hal.h"
+#include "state.h"
+#include "timer.h"
+
+ScreenManager::ScreenManager(vfd::Pins vfdPins) : m_vfd(DISPLAY_DIGITS, vfdPins), m_clockTimer(SECOND), m_sidebarTimer(5 * SECOND) {
+}
+
+void ScreenManager::setup() {
+  m_vfd.setup();
+
+  // Upload glyphs
+  for (uint8_t slot = 0; slot < CGRAM_SPRITE_COUNT; ++slot) {
+    m_vfd.loadGlyph(slot, cgram_sprites[slot]);
+  }
+}
+
+void ScreenManager::update(State &state) {
+  const bool wasAnimScheduled = state.notif.anim != TextAnimationType::None;
+  if (handleAnimation(state.notif)) {
+    return;
+  }
+
+  if (wasAnimScheduled) {
+    // Animation ended, cleanup.
+    state.cleanNotification();
+    m_clockTimer.reset();
+    m_sidebarTimer.reset();
+    clockUpdate(state);
+    slideshowUpdate(state);
+  }
+
+  if (m_clockTimer.tick()) {
+    clockUpdate(state);
+  }
+
+  if (m_sidebarTimer.tick()) {
+    slideshowUpdate(state);
+  }
+}
+
+bool ScreenManager::handleAnimation(NotificationState2 &state) {
+  if (state.anim == TextAnimationType::None || state.text.ptr == nullptr) {
+    return false;
+  }
+
+
+  const uint32_t now = millis();
+  const bool intervalElapsed = Timer::intervalCompare(state.speed, now, state.prevMillis);
+  if (state.frameCount > 0 && !intervalElapsed) {
+    // First frame renders immediatelly.
+    // For next frames - wait for animation frame arrival.
+    return true;
+  }
+
+  state.frameCount++;
+  state.prevMillis = now;
+  switch (state.anim) {
+    case TextAnimationType::Static:
+      {
+        // Static text has a single animation frame.
+        // Stop displaying text on interval end.
+        if (state.frameCount != 1) {
+          return state.persist;
+        }
+
+        staticTextFrame(state.text);
+        return true;
+      }
+    case TextAnimationType::Scroll:
+      {
+        const bool ok = scrollTextFrame(state.text, state.scrollOffset);
+        if (state.persist && !ok) {
+          // Scroll back and repeat on next frame.
+          state.scrollOffset = 0;
+          return true;
+        }
+
+        if (ok) {
+          state.scrollOffset++;
+        }
+
+        return ok;
+      }
+    default:
+      return false;
+  }
+}
+
+void ScreenManager::staticTextFrame(StringRef &txt) {
+  if (txt.len == DISPLAY_DIGITS) {
+    m_vfd.write(0, txt.ptr, txt.len);
+    return;
+  }
+
+  // Align text on center
+  const size_t leftPadding = (DISPLAY_DIGITS - txt.len) / 2;
+  for (size_t i = 0; i < DISPLAY_DIGITS; i++) {
+    m_notifBuf[i] = ' ';
+  }
+
+  for (size_t i = 0; i < txt.len; i++) {
+    m_notifBuf[leftPadding + i] = txt.ptr[i];
+  }
+
+  m_vfd.write(0, m_notifBuf, DISPLAY_DIGITS);
+}
+
+bool ScreenManager::scrollTextFrame(StringRef &txt, size_t offset) {
+  if (txt.len - offset < DISPLAY_DIGITS) {
+    // Reached end
+    return false;
+  }
+
+  // Scroll one char per frame
+  const char *chunk = txt.ptr + offset;  // skip n bytes
+  m_vfd.write(0, chunk, DISPLAY_DIGITS);
+  return true;
+}
+
+void ScreenManager::reset() {
+  // todo
+}
+
+void ScreenManager::slideshowUpdate(State &state) {
+  switch (state.slide) {
+    case SlideState::Date:
+      {
+        state.slide = SlideState::Temperature;
+        if ((state.clockState & CLOCK_ERR) != 0) {
+          m_vfd.write(5, " Clock Err!");
+          return;
+        }
+
+        if ((state.clockState & CLOCK_SET) == 0) {
+          m_vfd.write(5, " -Set Date-");
+          return;
+        }
+
+        m_vfd.write(5, " Wed 12 Aug");
+        break;
+      }
+    case SlideState::Temperature:
+      {
+        std::array<char, SIZE_SEGMENT_WIDTH> buf;
+        buf.fill(' ');
+
+        float f_humidity = state.humidity;
+        if (!isnan(f_humidity) && f_humidity >= 0.0f && f_humidity <= 100.0f) {
+          uint8_t u_humidity = (uint8_t)f_humidity;
+          renderNumber(u_humidity, ' ', buf.data() + BUF_POS_HUMIDITY_TEXT, 2);
+        }
+
+        formatTemp(state.temperature, buf.data() + BUF_POS_TEMP_TEXT);
+
+        // Icons
+        buf[BUF_POS_TEMP_ICON] = 2;      // temperature
+        buf[BUF_POS_HUMIDITY_ICON] = 3;  // humidity
+
+        m_vfd.write(WATCH_SEGMENT_WIDTH, buf.data(), buf.size());
+        state.slide = SlideState::Date;
+        break;
+      }
+  }
+}
+
+void ScreenManager::clockUpdate(State &state) {
+  // TODO: use setenv() and tzset() when BLE is implemented.
+
+  timeval tv{};
+  if (gettimeofday(&tv, nullptr)) {
+    clockReportError(state, 0x1);
+    return;
+  }
+
+  time_t timestamp = tv.tv_sec;
+  tm localTime{};
+  if (localtime_r(&timestamp, &localTime) == nullptr) {
+    clockReportError(state, 0x2);
+    return;
+  }
+
+  // Timer fires no sooner than every second, therefore always repaint colon.
+  const char colonChar = (tv.tv_sec % 2) == 0 ? ':' : ' ';
+  const bool isChanged = state.updateTime(localTime);
+  if (!isChanged) {
+    // Just redraw colon
+    m_vfd.write(2, colonChar);
+    return;
+  }
+
+  // Repaint on change.
+  char buf[WATCH_SEGMENT_WIDTH + 1] = {};
+  buf[2] = colonChar;
+
+  // uint32_t is needed as renderNumber only supports unsigned.
+  const uint32_t hour = localTime.tm_hour;
+  const uint32_t mins = localTime.tm_min;
+
+  renderNumber(hour, '0', buf, 2);
+  renderNumber(mins, '0', buf + 3, 2);
+  m_vfd.write(0, buf);
+}
+
+void ScreenManager::clockReportError(State &state, uint8_t code) {
+  state.clockState |= CLOCK_ERR;
+  char buf[] = { 0, 0, 0 };
+  renderNumber(code, '0', buf, 2);
+  m_vfd.write(0, "ERR");
+  m_vfd.write(3, buf);
+}

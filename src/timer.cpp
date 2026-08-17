@@ -3,7 +3,9 @@
 #include <Arduino.h>
 #include <cstdint>
 
-Timer::Timer(uint32_t interval, Callback& handler, bool fireImmediately) : m_interval(interval), m_prevMillis(0), m_callback(handler), m_running(fireImmediately) {};
+Timer::Timer(uint32_t interval) : Timer(interval, nullptr, true) {}
+
+Timer::Timer(uint32_t interval, Callback* handler, bool fireImmediately) : m_interval(interval), m_prevMillis(0), m_callback(handler), m_running(fireImmediately) {}
 
 void Timer::setup(Timer* const* timers, std::size_t count) {
   for (std::size_t i = 0; i < count; ++i) {
@@ -15,7 +17,9 @@ void Timer::setup(Timer* const* timers, std::size_t count) {
 
     // fire immediately if enabled
     if (t->m_running) {
-      t->m_callback(t);
+      if (t->m_callback != nullptr) {
+        t->m_callback(t);
+      }
       t->m_prevMillis = now;
       continue;
     }
@@ -43,7 +47,7 @@ void Timer::setup(Timer* t) {
 }
 
 bool Timer::tick() {
-  if (!m_running || m_callback == nullptr) {
+  if (!m_running) {
     return false;
   }
 
@@ -54,6 +58,13 @@ bool Timer::tick() {
   }
 
   m_prevMillis = now;
-  m_callback(this);
+  if (m_callback != nullptr) {
+    m_callback(this);
+  }
   return true;
+}
+
+bool Timer::intervalCompare(uint32_t interval, uint32_t now, uint32_t prevMillis) {
+  uint32_t dt = now - prevMillis;
+  return dt >= interval;
 }

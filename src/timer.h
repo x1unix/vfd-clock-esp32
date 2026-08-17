@@ -16,7 +16,8 @@ private:
   static void setup(Timer *const *timers, std::size_t count);
 
 public:
-  Timer(uint32_t interval, Callback &handler, bool fireImmediately);
+  explicit Timer(uint32_t interval);
+  Timer(uint32_t interval, Callback *handler, bool fireImmediately = false);
 
   /**
    * Resets timer state.
@@ -52,6 +53,13 @@ public:
 
   /**
    * Checks time elapsed and returns whether timer has ticked.
+   *
+   * Invokes the callback when one is configured.
    */
   bool tick();
+
+  /**
+   * Returns whether interval elapsed by comparing two values. 
+   */
+  static bool intervalCompare(uint32_t interval, uint32_t now, uint32_t prevMillis);
 };

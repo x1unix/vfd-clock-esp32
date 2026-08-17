@@ -1,4 +1,17 @@
 #include "state.h"
+#include "config.h"
+#include "esp32-hal.h"
+#include <cstddef>
+
+
+StringRef StringRef::fromStatic(char* data) {
+  size_t i = 0;
+  while (data[i] != 0) ++i;
+  return StringRef{
+    .ptr = data,
+    .len = i,
+  };
+}
 
 void State::configureTime(tm newTime) {
   clockState &= ~CLOCK_ERR;
@@ -14,16 +27,31 @@ bool State::updateTime(tm newTime) {
   return shouldRepaint || isChanged;
 }
 
-bool State::isDisplayingNotification() {
-  return notification.messageLen != 0;
+void State::dispatchNotification(StringRef ref, bool persist) {
+  if (notif.text.isOnHeap && notif.text.ptr != nullptr) {
+    // TODO: should use "delete" instead?
+    free(notif.text.ptr);
+  }
+
+  const bool isScroll = ref.len > DISPLAY_DIGITS;
+  notif = {
+    .text = ref,
+    .anim = isScroll ? TextAnimationType::Scroll : TextAnimationType::Static,
+    .persist = persist,
+
+    // TODO: compute speed for scroll based on length
+    .speed = isScroll ? 500 : 5 * SECOND,
+    .prevMillis = millis(),
+  };
 }
 
 void State::cleanNotification() {
-  if (!notification.isStatic) {
-    free(notification.messagePtr);
+  if (notif.text.isOnHeap && notif.text.ptr != nullptr) {
+    // TODO: should use "delete" instead?
+    free(notif.text.ptr);
   }
 
-  notification = {};
+  notif = {};
 
   // Force redraw elements that usually updated only on change (clock).
   repaintWatchScreen = true;
