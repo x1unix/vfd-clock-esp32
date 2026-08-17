@@ -1,5 +1,38 @@
 #include "text.h"
 
+namespace {
+constexpr const char *WEEKDAYS[] = {
+  "Sun",
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+};
+
+constexpr const char *MONTHS[] = {
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+};
+
+void copyAbbreviation(const char *source, char *destination) {
+  for (uint8_t i = 0; i < 3; ++i) {
+    destination[i] = source[i];
+  }
+}
+}
+
 /**
  * Formats and writes a number into a given buffer.
  * Number is padded with `pad` if it's shorter than `width`.
@@ -65,4 +98,31 @@ bool formatTemp(float temperature, char *buffer) {
   buffer[3] = '.';
   buffer[4] = static_cast<char>('0' + tenths % 10);
   return true;
+}
+
+/**
+ * Format a date as " Wed 12 Aug" and write it into a given buffer.
+ *
+ * Note: output is not zero-terminated. Caller must provide space for SIZE_SEGMENT_WIDTH characters.
+ */
+bool formatDate(const tm &calendarTime, char *buffer) {
+  for (size_t i = 0; i < SIZE_SEGMENT_WIDTH; ++i) {
+    buffer[i] = ' ';
+  }
+
+  const bool isWeekdayValid = calendarTime.tm_wday >= 0 && calendarTime.tm_wday < 7;
+  const bool isDayValid = calendarTime.tm_mday >= 1 && calendarTime.tm_mday <= 31;
+  const bool isMonthValid = calendarTime.tm_mon >= 0 && calendarTime.tm_mon < 12;
+
+  copyAbbreviation(isWeekdayValid ? WEEKDAYS[calendarTime.tm_wday] : "---", buffer + 1);
+
+  if (isDayValid) {
+    renderNumber(static_cast<uint32_t>(calendarTime.tm_mday), ' ', buffer + 5, 2);
+  } else {
+    buffer[5] = '-';
+    buffer[6] = '-';
+  }
+
+  copyAbbreviation(isMonthValid ? MONTHS[calendarTime.tm_mon] : "---", buffer + 8);
+  return isWeekdayValid && isDayValid && isMonthValid;
 }

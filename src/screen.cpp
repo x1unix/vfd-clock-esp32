@@ -148,11 +148,8 @@ void ScreenManager::slideshowUpdate(State &state) {
           return;
         }
 
-        // TODO: display actual date.
-        // Use m_statusBuf as buffer to build a string, similar to how temperature case does.
-        // local time is available at state.time.
-        // Text utilies to build a string, put in src/utils/text.{cpp,h}
-        m_vfd.write(5, " Wed 12 Aug");
+        formatDate(state.time, m_statusBuf.data());
+        m_vfd.write(WATCH_SEGMENT_WIDTH, m_statusBuf.data(), m_statusBuf.size());
         break;
       }
     case SlideState::Temperature:

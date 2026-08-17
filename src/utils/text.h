@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include <cstdint>
+#include <ctime>
 #include "config.h"
 
 // Number of characters reserved for clock.
@@ -25,3 +26,4 @@ constexpr size_t BUF_POS_HUMIDITY_ICON = BUF_POS_HUMIDITY_TEXT + 2;
 
 bool renderNumber(uint32_t value, char pad, char *buffer, uint8_t width);
 bool formatTemp(float temperature, char *buffer);
+bool formatDate(const tm &calendarTime, char *buffer);
