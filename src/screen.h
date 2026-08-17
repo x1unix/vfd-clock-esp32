@@ -31,7 +31,7 @@ private:
   bool scrollTextFrame(std::string_view text, size_t offset);
 public:
   ScreenManager(vfd::Pins vfdPins);
-  void setup();
+  void setup(State &state);
   void update(State &state);
   void reset();
 };

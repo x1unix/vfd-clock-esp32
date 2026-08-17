@@ -67,7 +67,7 @@ static Timer* g_watchDisplayTimers[] = {
 void setup() {
   ledInit();
   g_dht.begin();
-  g_screen.setup();
+  g_screen.setup(g_state);
 
   if (!g_ble.setup()) {
     g_state.dispatchNotification(StringValue::fromStatic("BLE init error"), false);

@@ -11,13 +11,18 @@
 ScreenManager::ScreenManager(vfd::Pins vfdPins) : m_vfd(DISPLAY_DIGITS, vfdPins), m_clockTimer(SECOND), m_sidebarTimer(5 * SECOND) {
 }
 
-void ScreenManager::setup() {
+void ScreenManager::setup(State &state) {
   m_vfd.setup();
 
   // Upload glyphs
   for (uint8_t slot = 0; slot < CGRAM_SPRITE_COUNT; ++slot) {
     m_vfd.loadGlyph(slot, cgram_sprites[slot]);
   }
+
+  m_clockTimer.reset();
+  m_sidebarTimer.reset();
+  clockUpdate(state);
+  slideshowUpdate(state);
 }
 
 void ScreenManager::update(State &state) {
