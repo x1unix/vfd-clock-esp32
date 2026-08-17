@@ -9,6 +9,7 @@
 #include <Adafruit_Sensor.h>
 #include "config.h"
 #include "state.h"
+#include "utils/text.h"
 #include "vfd.h"
 #include "timer.h"
 
@@ -22,6 +23,7 @@ private:
   Timer m_clockTimer;
   Timer m_sidebarTimer;
   char m_notifBuf[DISPLAY_DIGITS];
+  std::array<char, SIZE_SEGMENT_WIDTH> m_statusBuf;
 
   void slideshowUpdate(State &state);
   void clockUpdate(State &state);

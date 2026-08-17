@@ -148,27 +148,30 @@ void ScreenManager::slideshowUpdate(State &state) {
           return;
         }
 
+        // TODO: display actual date.
+        // Use m_statusBuf as buffer to build a string, similar to how temperature case does.
+        // local time is available at state.time.
+        // Text utilies to build a string, put in src/utils/text.{cpp,h}
         m_vfd.write(5, " Wed 12 Aug");
         break;
       }
     case SlideState::Temperature:
       {
-        std::array<char, SIZE_SEGMENT_WIDTH> buf;
-        buf.fill(' ');
+        m_statusBuf.fill(' ');
 
         float f_humidity = state.humidity;
         if (!isnan(f_humidity) && f_humidity >= 0.0f && f_humidity <= 100.0f) {
           uint8_t u_humidity = (uint8_t)f_humidity;
-          renderNumber(u_humidity, ' ', buf.data() + BUF_POS_HUMIDITY_TEXT, 2);
+          renderNumber(u_humidity, ' ', m_statusBuf.data() + BUF_POS_HUMIDITY_TEXT, 2);
         }
 
-        formatTemp(state.temperature, buf.data() + BUF_POS_TEMP_TEXT);
+        formatTemp(state.temperature, m_statusBuf.data() + BUF_POS_TEMP_TEXT);
 
         // Icons
-        buf[BUF_POS_TEMP_ICON] = 2;      // temperature
-        buf[BUF_POS_HUMIDITY_ICON] = 3;  // humidity
+        m_statusBuf[BUF_POS_TEMP_ICON] = 2;      // temperature
+        m_statusBuf[BUF_POS_HUMIDITY_ICON] = 3;  // humidity
 
-        m_vfd.write(WATCH_SEGMENT_WIDTH, buf.data(), buf.size());
+        m_vfd.write(WATCH_SEGMENT_WIDTH, m_statusBuf.data(), m_statusBuf.size());
         state.slide = SlideState::Date;
         break;
       }
