@@ -11,7 +11,7 @@
 #include "main.h"
 #include "vfd.h"
 #include "screen.h"
-#include "ble.h"
+#include "ble/service.h"
 
 
 static_assert(sizeof(std::time_t) == 8, "64-bit time_t is required");
@@ -25,7 +25,7 @@ static Timer g_ledTimer(LED_BLINK_INTERVAL, ledUpdate, false);
 static Timer g_dhtTimer(2 * SECOND, dhtUpdate, true);
 
 // --- Peripherals ---
-static BLEWatchService g_ble;
+static ble::WatchService g_ble;
 static ScreenManager g_screen(vfd::Pins{
   .din = VFD_DIN_PIN,
   .clk = VFD_CLK_PIN,

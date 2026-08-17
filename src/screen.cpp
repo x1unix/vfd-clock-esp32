@@ -6,7 +6,7 @@
 #include "timer.h"
 #include "config.h"
 #include "sprites.h"
-#include "text.h"
+#include "utils/text.h"
 
 ScreenManager::ScreenManager(vfd::Pins vfdPins) : m_vfd(DISPLAY_DIGITS, vfdPins), m_clockTimer(SECOND), m_sidebarTimer(5 * SECOND) {
 }

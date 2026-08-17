@@ -36,7 +36,7 @@ bool renderNumber(uint32_t value, char pad, char *buffer, uint8_t width) {
  * Format temperature in format "+12.3" and write into a given buffer.
  *
  * Temperature value is padded with " " if it's less than 10.
- * 
+ *
  * Note: output is not zero-terminated.
  */
 bool formatTemp(float temperature, char *buffer) {
