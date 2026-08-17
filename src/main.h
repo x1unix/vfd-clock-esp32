@@ -9,5 +9,6 @@ void ledInit();
 void ledUpdate(Timer*);
 
 void dhtUpdate(Timer*);
+void bleEventUpdate();
 
 void demoTextEnter(Timer* t);

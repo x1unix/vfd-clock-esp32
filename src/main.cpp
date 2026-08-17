@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <ctime>
 #include <sys/time.h>
+#include <utility>
 #include <Adafruit_Sensor.h>
 #include "config.h"
 #include "esp32-hal.h"
@@ -77,7 +78,25 @@ void setup() {
   g_state.repaintWatchScreen = true;
 }
 
+void bleEventUpdate() {
+  while (auto event = g_ble.popEvent()) {
+    if (auto* dateTime = std::get_if<ble::DateTimeEvent>(&*event)) {
+      tm localTime = {};
+      if (localtime_r(&dateTime->value.tv_sec, &localTime) != nullptr) {
+        g_state.configureTime(localTime);
+      }
+      continue;
+    }
+
+    if (auto* notification = std::get_if<ble::NotificationEvent>(&*event)) {
+      g_state.dispatchNotification(std::move(notification->text), notification->persist);
+    }
+  }
+}
+
 void loop() {
+  bleEventUpdate();
+
   const uint32_t now = millis();
   for (Timer* timer : g_watchDisplayTimers) {
     if (timer != nullptr) {

@@ -1,12 +1,13 @@
 #include <string>
 #include <utility>
+#include <esp32-hal-log.h>
 #include "ble.h"
 #include "utils/string_value.h"
 #include "watch_handler.h"
 
 namespace ble {
 
-WatchHandler::WatchHandler() : m_charPush(CHAR_ID_PUSHMSG, CHAR_RWN) {}
+WatchHandler::WatchHandler(EventQueue& events) : m_events(events), m_charPush(CHAR_ID_PUSHMSG, CHAR_RWN) {}
 
 bool WatchHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
   m_charPush.setCallbacks(this);
@@ -30,9 +31,13 @@ void WatchHandler::onWrite(BLECharacteristic* chr) {
 
   // Helper type used by state and screen services.
   // State.h controls value lifetime and frees it when notification is cleared.
-  const auto txt = StringValue::fromOwned(std::move(str));
-
-  //TODO: implement event dispatch.
+  auto txt = StringValue::fromOwned(std::move(str));
+  if (!m_events.tryPush(NotificationEvent{
+        .text = std::move(txt),
+        .persist = false,
+      })) {
+    log_w("Dropping notification because BLE event queue is full");
+  }
 }
 
 }  // namespace ble

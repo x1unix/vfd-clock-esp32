@@ -7,7 +7,7 @@
 
 namespace ble {
 
-DateTimeHandler::DateTimeHandler() : m_charDateTime(BLEUUID(CHAR_ID_CT), CHAR_RWN) {}
+DateTimeHandler::DateTimeHandler(EventQueue& events) : m_events(events), m_charDateTime(BLEUUID(CHAR_ID_CT), CHAR_RWN) {}
 
 bool DateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
   if (srv == nullptr || adv == nullptr) {
@@ -51,10 +51,6 @@ bool DateTimeHandler::refreshCurrentTime(BLECharacteristic* chr) {
   return true;
 }
 
-bool DateTimeHandler::consumeClockUpdate() {
-  return m_clockUpdated.exchange(false, std::memory_order_acquire);
-}
-
 void DateTimeHandler::onRead(BLECharacteristic* chr) {
   if (chr == &m_charDateTime && !refreshCurrentTime(chr)) {
     log_e("Failed to read current system time");
@@ -81,7 +77,12 @@ void DateTimeHandler::onWrite(BLECharacteristic* chr) {
   }
 
   m_adjustReason = currentTime.adjustReason;
-  m_clockUpdated.store(true, std::memory_order_release);
+  if (!m_events.tryPush(DateTimeEvent{
+        .value = newTime,
+        .adjustReason = currentTime.adjustReason,
+      })) {
+    log_w("Dropping datetime update because BLE event queue is full");
+  }
   refreshCurrentTime(chr);
   chr->notify();
 }

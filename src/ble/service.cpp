@@ -5,6 +5,8 @@
 
 namespace ble {
 
+WatchService::WatchService() : m_dtCtrl(m_events), m_watchCtrl(m_events) {}
+
 bool WatchService::setup() {
   // Uses bluedroid stack. I couldn't get NimBLE to work w/o build hacks.
   if (!BLEDevice::init(DEVICE_NAME)) {
@@ -34,8 +36,8 @@ bool WatchService::setup() {
   return true;
 }
 
-bool WatchService::consumeClockUpdate() {
-  return m_dtCtrl.consumeClockUpdate();
+std::optional<Event> WatchService::popEvent() {
+  return m_events.tryPop();
 }
 
 }  // namespace ble

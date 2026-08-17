@@ -2,6 +2,7 @@
 
 #include <BLEServer.h>
 #include "datetime_handler.h"
+#include "event_queue.h"
 #include "watch_handler.h"
 
 namespace ble {
@@ -13,13 +14,14 @@ class WatchService {
 private:
   bool m_isInitialized = false;
   BLEServer* m_bleServer = nullptr;
+  EventQueue m_events;
   DateTimeHandler m_dtCtrl;
   WatchHandler m_watchCtrl;
 
 public:
-  WatchService() = default;
+  WatchService();
   bool setup();
-  bool consumeClockUpdate();
+  std::optional<Event> popEvent();
 
   // Prevent copy
   WatchService(const WatchService&) = delete;
