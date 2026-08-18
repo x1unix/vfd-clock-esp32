@@ -35,5 +35,6 @@ public:
   ScreenManager(vfd::Pins vfdPins);
   void setup(State &state);
   void update(State &state);
+  void setBrightness(uint8_t val);
   void reset();
 };

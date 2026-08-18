@@ -33,7 +33,7 @@ struct State {
   bool isLedOn;
   bool repaintWatchScreen;
 
-  // TODO: store timezone data set by BLE
+  uint8_t brightness;
   uint8_t clockState;
   tm time;
 

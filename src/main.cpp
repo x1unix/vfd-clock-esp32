@@ -10,6 +10,7 @@
 #include "esp32-hal.h"
 #include "state.h"
 #include "main.h"
+#include "utils/analog_reader.h"
 #include "vfd.h"
 #include "screen.h"
 #include "ble/service.h"
@@ -36,6 +37,7 @@ static ScreenManager g_screen(vfd::Pins{
 });
 
 static DHT_Unified g_dht(PIN_DHT22, DHT22);
+static AnalogReader8 g_vol(PIN_VOL_BRIGHTNESS, 3, 100);
 
 // --- LED ---
 void ledInit() {
@@ -66,14 +68,23 @@ static Timer* g_watchDisplayTimers[] = {
 
 
 void setup() {
+#ifdef USE_SERIAL
+  Serial.begin(115200);
+  delay(500);
+#endif
+
   ledInit();
   g_dht.begin();
   g_screen.setup(g_state);
+
+  const uint8_t vol = g_vol.setup();
+  g_screen.setBrightness(vol);
 
   if (!g_ble.setup()) {
     g_state.dispatchNotification(StringValue::fromStatic("BLE init error"), false);
   }
 
+  g_vol.setup();
   Timer::setup(g_watchDisplayTimers);
   g_state.repaintWatchScreen = true;
 }
@@ -105,4 +116,8 @@ void loop() {
   }
 
   g_screen.update(g_state);
+  if (g_vol.changed()) {
+    const auto val = g_vol.read();
+    g_screen.setBrightness(val);
+  }
 }

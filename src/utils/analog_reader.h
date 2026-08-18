@@ -15,7 +15,7 @@ private:
   uint32_t m_interval;
 public:
   AnalogReader8(uint8_t pin, uint8_t hysteresis, uint32_t interval);
-  void setup();
-  bool ready();
+  uint8_t setup();
+  bool changed();
   uint8_t read();
 };

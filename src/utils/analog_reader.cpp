@@ -3,17 +3,20 @@
 #include <esp32-hal-adc.h>
 #include <esp32-hal.h>
 #include "analog_reader.h"
+#include "esp32-hal-gpio.h"
 #include "timer.h"
 
 AnalogReader8::AnalogReader8(uint8_t pin, uint8_t hysteresis, uint32_t interval) : m_pin(pin), m_hysteresis(hysteresis), m_interval(interval) {
 }
 
-void AnalogReader8::setup() {
+uint8_t AnalogReader8::setup() {
+  pinMode(m_pin, INPUT);
   m_prevValue = analogRead(m_pin) >> 4;
   m_prevMillis = millis();
+  return m_prevMillis;
 }
 
-bool AnalogReader8::ready() {
+bool AnalogReader8::changed() {
   const uint32_t now = millis();
   if (!Timer::intervalCompare(m_interval, now, m_prevMillis)) {
     return false;
