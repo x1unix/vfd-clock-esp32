@@ -75,8 +75,12 @@ void ScreenManager::handlePairingMode(State &state) {
       }
     case PairingStage::PassKeyWait:
       {
-        // TODO: render passkey code
-        m_vfd.write(0, "Pair PIN: 000000");
+        constexpr uint8_t codeWidth = 6;
+        constexpr char label[] = "Pair PIN: ";
+
+        renderNumber(state.pairing.code, '0', m_notifBuf, codeWidth);
+        m_vfd.write(0, label);
+        m_vfd.write(sizeof(label) - 1, m_notifBuf, codeWidth);
         break;
       }
     default: break;

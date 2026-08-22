@@ -219,10 +219,15 @@ otherwise synchronized explicitly.
 
 ## Implementation steps
 
-1. Attach the physical button, choose/document its GPIO, add the debounce
-   library, and expose a tested press/long-press event to the main loop.
-2. Add the pairing presentation states and rendering transitions to `state.h`
-   and the screen code; test them without BLE callbacks.
+1. **Partially complete:** the active-low pairing button is assigned to GPIO 35
+   in `config.h`, uses an external pull-up, is debounced by `ButtonReader`, and
+   is polled from the main loop through `InputsManager`. Still document the
+   board wiring and expose/test the long-press event needed for owner reset.
+2. **Partially complete:** `PairingState` provides `WaitForDevice` and
+   `PassKeyWait`, pairing mode takes display precedence, and resetting the state
+   restores the normal screen. `PairingState.code` is rendered as six
+   zero-padded digits after a fixed `Pair PIN: ` label. Still test the
+   transitions independently of BLE callbacks.
 3. Add a security callback/coordination class under `src/ble` with lifetime
    owned by `WatchService`.
 4. Configure Bluedroid security in `WatchService::setup()` before advertising.
