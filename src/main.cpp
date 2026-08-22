@@ -60,6 +60,7 @@ void setup() {
   ledInit();
   g_inputs.setup(g_state);
   g_screen.setup(g_state);
+  g_ble.publishClimate(g_state.climate);
 
   if (!g_ble.setup()) {
     g_state.dispatchNotification(StringValue::fromStatic("BLE init error"), false);
@@ -108,6 +109,10 @@ void checkInputChanges() {
 
   if (changeset & InputFlag::BRIGHTNESS) {
     g_screen.setBrightness(g_state.brightness);
+  }
+
+  if (changeset & InputFlag::TEMPERATURE) {
+    g_ble.publishClimate(g_state.climate);
   }
 
   if (changeset & InputFlag::PAIR_BUTTON) {

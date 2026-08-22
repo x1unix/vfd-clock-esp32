@@ -55,6 +55,10 @@ bool WatchService::setup() {
     return false;
   }
 
+  if (!m_environmentalCtrl.setup(m_bleServer, m_advertising)) {
+    return false;
+  }
+
   if (!m_watchCtrl.setup(m_bleServer, m_advertising)) {
     return false;
   }
@@ -65,6 +69,10 @@ bool WatchService::setup() {
   m_advertising->setScanFilter(false, false);
   m_isInitialized = true;
   return resumeBondedAdvertising();
+}
+
+void WatchService::publishClimate(const ClimateState& climate) {
+  m_environmentalCtrl.publish(climate);
 }
 
 std::optional<Event> WatchService::popEvent() {
