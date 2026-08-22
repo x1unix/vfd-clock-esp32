@@ -5,7 +5,7 @@
 
 namespace ble {
 
-constexpr const char* DEVICE_NAME = "VfdTime Mark I";
+constexpr const char* DEVICE_NAME = "VFDTime Mark I";
 
 constexpr uint32_t CHAR_WO = BLECharacteristic::PROPERTY_WRITE;
 constexpr uint32_t CHAR_RWN =

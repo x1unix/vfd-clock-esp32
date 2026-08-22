@@ -9,6 +9,7 @@ void State::configureTime(tm newTime) {
   clockState &= ~CLOCK_ERR;
   clockState |= CLOCK_SET;
   time = newTime;
+  repaintWatchScreen = true;
 }
 
 bool State::updateTime(tm newTime) {
