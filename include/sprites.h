@@ -62,8 +62,6 @@ const vfd::Glyph cgram_sprites[] = {
   { 0x00, 0x00, 0x36, 0x36, 0x00 },  // colon
 };
 
-constexpr uint8_t CGRAM_SPRITE_COUNT =
-  sizeof(cgram_sprites) / sizeof(cgram_sprites[0]);
+constexpr uint8_t CGRAM_SPRITE_COUNT = sizeof(cgram_sprites) / sizeof(cgram_sprites[0]);
 
-static_assert(CGRAM_SPRITE_COUNT <= 8,
-              "The VFD controller has only eight CGRAM slots");
+static_assert(CGRAM_SPRITE_COUNT <= 8, "The VFD controller has only eight CGRAM slots");

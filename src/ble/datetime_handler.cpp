@@ -7,7 +7,8 @@
 
 namespace ble {
 
-DateTimeHandler::DateTimeHandler(EventQueue& events) : m_events(events), m_charDateTime(BLEUUID(CHAR_ID_CT), CHAR_RWN) {}
+DateTimeHandler::DateTimeHandler(EventQueue& events)
+  : m_events(events), m_charDateTime(BLEUUID(CHAR_ID_CT), CHAR_RWN) {}
 
 bool DateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
   if (srv == nullptr || adv == nullptr) {
@@ -64,7 +65,8 @@ void DateTimeHandler::onWrite(BLECharacteristic* chr) {
 
   datetime::CurrentTime currentTime = {};
   timeval newTime = {};
-  if (!datetime::decodeCurrentTime(chr->getData(), chr->getLength(), currentTime) || !datetime::currentTimeToTimeval(currentTime, newTime)) {
+  if (!datetime::decodeCurrentTime(chr->getData(), chr->getLength(), currentTime)
+      || !datetime::currentTimeToTimeval(currentTime, newTime)) {
     log_w("Ignoring invalid Current Time value");
     refreshCurrentTime(chr);
     return;

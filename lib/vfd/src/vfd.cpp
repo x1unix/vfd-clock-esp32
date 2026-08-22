@@ -4,9 +4,7 @@
 namespace vfd {
 
 Display::Display(uint8_t charsCount, Pins pins, SPIClass& spi)
-  : m_charsCount(charsCount),
-    m_pins(pins),
-    m_spi(spi),
+  : m_charsCount(charsCount), m_pins(pins), m_spi(spi),
     m_spiSettings(SPI_CLOCK_FREQUENCY, LSBFIRST, SPI_MODE3) {}
 
 void Display::beginTransfer() {
@@ -109,9 +107,7 @@ bool Display::loadGlyph(uint8_t slot, const Glyph& glyph) {
   uint8_t data[GLYPH_SIZE + 1] = {
     commandWithAddress(Command::WriteCgram, slot),
   };
-  for (uint8_t i = 0; i < GLYPH_SIZE; i++) {
-    data[i + 1] = glyph[i];
-  }
+  for (uint8_t i = 0; i < GLYPH_SIZE; i++) { data[i + 1] = glyph[i]; }
   writeFrame(data, sizeof(data));
   return true;
 }

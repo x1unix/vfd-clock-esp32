@@ -8,8 +8,8 @@
 #include "sprites.h"
 #include "utils/text.h"
 
-ScreenManager::ScreenManager(vfd::Pins vfdPins) : m_vfd(DISPLAY_DIGITS, vfdPins), m_clockTimer(SECOND), m_sidebarTimer(5 * SECOND) {
-}
+ScreenManager::ScreenManager(vfd::Pins vfdPins)
+  : m_vfd(DISPLAY_DIGITS, vfdPins), m_clockTimer(SECOND), m_sidebarTimer(5 * SECOND) {}
 
 void ScreenManager::setup(State &state) {
   m_vfd.setup();
@@ -18,6 +18,8 @@ void ScreenManager::setup(State &state) {
   for (uint8_t slot = 0; slot < CGRAM_SPRITE_COUNT; ++slot) {
     m_vfd.loadGlyph(slot, cgram_sprites[slot]);
   }
+
+  m_vfd.setBrightness(state.brightness);
 
   m_clockTimer.reset();
   m_sidebarTimer.reset();
@@ -97,8 +99,7 @@ bool ScreenManager::handleAnimation(NotificationState &state) {
 
         return ok;
       }
-    default:
-      return false;
+    default: return false;
   }
 }
 
@@ -110,13 +111,9 @@ void ScreenManager::staticTextFrame(std::string_view text) {
 
   // Align text on center
   const size_t leftPadding = (DISPLAY_DIGITS - text.size()) / 2;
-  for (size_t i = 0; i < DISPLAY_DIGITS; i++) {
-    m_notifBuf[i] = ' ';
-  }
+  for (size_t i = 0; i < DISPLAY_DIGITS; i++) { m_notifBuf[i] = ' '; }
 
-  for (size_t i = 0; i < text.size(); i++) {
-    m_notifBuf[leftPadding + i] = text[i];
-  }
+  for (size_t i = 0; i < text.size(); i++) { m_notifBuf[leftPadding + i] = text[i]; }
 
   m_vfd.write(0, m_notifBuf, DISPLAY_DIGITS);
 }

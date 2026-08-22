@@ -5,7 +5,8 @@
 
 Timer::Timer(uint32_t interval) : Timer(interval, nullptr, true) {}
 
-Timer::Timer(uint32_t interval, Callback* handler, bool fireImmediately) : m_interval(interval), m_prevMillis(0), m_callback(handler), m_running(fireImmediately) {}
+Timer::Timer(uint32_t interval, Callback* handler, bool fireImmediately)
+  : m_interval(interval), m_prevMillis(0), m_callback(handler), m_running(fireImmediately) {}
 
 void Timer::setup(Timer* const* timers, std::size_t count) {
   for (std::size_t i = 0; i < count; ++i) {

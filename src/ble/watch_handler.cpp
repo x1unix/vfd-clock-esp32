@@ -7,7 +7,8 @@
 
 namespace ble {
 
-WatchHandler::WatchHandler(EventQueue& events) : m_events(events), m_charPush(CHAR_ID_PUSHMSG, CHAR_RWN) {}
+WatchHandler::WatchHandler(EventQueue& events)
+  : m_events(events), m_charPush(CHAR_ID_PUSHMSG, CHAR_RWN) {}
 
 bool WatchHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
   m_charPush.setCallbacks(this);

@@ -41,8 +41,7 @@ public:
    *
    * Should be called in `setup()`.
    */
-  template<std::size_t N>
-  static void setup(Timer *(&timers)[N]) {
+  template<std::size_t N> static void setup(Timer *(&timers)[N]) {
     setup(timers, N);
   }
 

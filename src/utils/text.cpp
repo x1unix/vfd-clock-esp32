@@ -2,34 +2,15 @@
 
 namespace {
 constexpr const char *WEEKDAYS[] = {
-  "Sun",
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
+  "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat",
 };
 
 constexpr const char *MONTHS[] = {
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 };
 
 void copyAbbreviation(const char *source, char *destination) {
-  for (uint8_t i = 0; i < 3; ++i) {
-    destination[i] = source[i];
-  }
+  for (uint8_t i = 0; i < 3; ++i) { destination[i] = source[i]; }
 }
 }
 
@@ -44,17 +25,13 @@ bool renderNumber(uint32_t value, char pad, char *buffer, uint8_t width) {
     return false;
   }
 
-  for (uint8_t i = 0; i < width; ++i) {
-    buffer[i] = pad;
-  }
+  for (uint8_t i = 0; i < width; ++i) { buffer[i] = pad; }
 
   uint8_t pos = width;
 
   do {
     if (pos == 0) {
-      for (uint8_t i = 0; i < width; ++i) {
-        buffer[i] = '?';
-      }
+      for (uint8_t i = 0; i < width; ++i) { buffer[i] = '?'; }
       return false;
     }
 
@@ -106,9 +83,7 @@ bool formatTemp(float temperature, char *buffer) {
  * Note: output is not zero-terminated. Caller must provide space for SIZE_SEGMENT_WIDTH characters.
  */
 bool formatDate(const tm &calendarTime, char *buffer) {
-  for (size_t i = 0; i < SIZE_SEGMENT_WIDTH; ++i) {
-    buffer[i] = ' ';
-  }
+  for (size_t i = 0; i < SIZE_SEGMENT_WIDTH; ++i) { buffer[i] = ' '; }
 
   const bool isWeekdayValid = calendarTime.tm_wday >= 0 && calendarTime.tm_wday < 7;
   const bool isDayValid = calendarTime.tm_mday >= 1 && calendarTime.tm_mday <= 31;

@@ -27,7 +27,10 @@ uint8_t daysInMonth(uint16_t year, uint8_t month) {
 }
 
 bool isValidCurrentTime(const CurrentTime& value) {
-  return value.year >= FIRST_GREGORIAN_YEAR && value.year <= LAST_GREGORIAN_YEAR && value.month >= 1 && value.month <= 12 && value.day >= 1 && value.day <= daysInMonth(value.year, value.month) && value.hours <= 23 && value.minutes <= 59 && value.seconds <= 59 && value.dayOfWeek <= 7 && (value.adjustReason & ~ADJUST_REASON_MASK) == 0;
+  return value.year >= FIRST_GREGORIAN_YEAR && value.year <= LAST_GREGORIAN_YEAR && value.month >= 1
+         && value.month <= 12 && value.day >= 1 && value.day <= daysInMonth(value.year, value.month)
+         && value.hours <= 23 && value.minutes <= 59 && value.seconds <= 59 && value.dayOfWeek <= 7
+         && (value.adjustReason & ~ADJUST_REASON_MASK) == 0;
 }
 
 }  // namespace
@@ -88,7 +91,9 @@ bool currentTimeToTimeval(const CurrentTime& value, timeval& result) {
   const time_t timestamp = mktime(&calendarTime);
 
   // mktime() normalizes its input. Reject conversions that changed the requested wall time.
-  if (calendarTime.tm_year != value.year - 1900 || calendarTime.tm_mon != value.month - 1 || calendarTime.tm_mday != value.day || calendarTime.tm_hour != value.hours || calendarTime.tm_min != value.minutes || calendarTime.tm_sec != value.seconds) {
+  if (calendarTime.tm_year != value.year - 1900 || calendarTime.tm_mon != value.month - 1
+      || calendarTime.tm_mday != value.day || calendarTime.tm_hour != value.hours
+      || calendarTime.tm_min != value.minutes || calendarTime.tm_sec != value.seconds) {
     return false;
   }
 
