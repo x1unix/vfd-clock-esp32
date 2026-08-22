@@ -39,13 +39,14 @@ void ScreenManager::update(State &state) {
     return;
   }
 
-  if (wasAnimScheduled) {
+  if (wasAnimScheduled || state.repaintWatchScreen) {
     // Animation ended, cleanup.
     state.cleanNotification();
     m_clockTimer.reset();
     m_sidebarTimer.reset();
     clockUpdate(state);
     slideshowUpdate(state);
+    state.repaintWatchScreen = false;
   }
 
   if (m_clockTimer.tick()) {
