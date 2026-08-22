@@ -1,12 +1,24 @@
 #include <BLEAdvertising.h>
 #include <BLEDevice.h>
 #include <BLESecurity.h>
+#include <esp32-hal-log.h>
 #include <esp_gap_ble_api.h>
 #include <vector>
 #include "ble.h"
 #include "service.h"
 
 namespace ble {
+
+namespace {
+
+esp_ble_wl_addr_type_t allowlistAddressType(esp_ble_addr_type_t addressType) {
+  if (addressType == BLE_ADDR_TYPE_RANDOM || addressType == BLE_ADDR_TYPE_RPA_RANDOM) {
+    return BLE_WL_ADDR_TYPE_RANDOM;
+  }
+  return BLE_WL_ADDR_TYPE_PUBLIC;
+}
+
+}  // namespace
 
 WatchService::WatchService()
   : m_dtCtrl(m_events), m_watchCtrl(m_events), m_securityCoordinator(m_events, m_enrollmentAllowed) {}
@@ -50,10 +62,8 @@ bool WatchService::setup() {
   m_advertising->setMinPreferred(0x06);  // functions that help with iPhone connections issue
   m_advertising->setMaxPreferred(0x12);
   m_advertising->setScanFilter(false, false);
-  BLEDevice::stopAdvertising();
-
   m_isInitialized = true;
-  return true;
+  return resumeBondedAdvertising();
 }
 
 std::optional<Event> WatchService::popEvent() {
@@ -79,9 +89,65 @@ void WatchService::endPairingMode(bool keepConnection) {
 
   m_enrollmentAllowed.store(false);
   BLEDevice::stopAdvertising();
-  if (!keepConnection) {
-    m_securityCoordinator.disconnectConnectedPeer();
+  if (keepConnection || m_securityCoordinator.disconnectConnectedPeer()) {
+    return;
   }
+  resumeBondedAdvertising();
+}
+
+bool WatchService::refreshBondedAllowlist() {
+  if (esp_ble_gap_clear_whitelist() != ESP_OK) {
+    log_e("Failed to clear BLE allowlist");
+    return false;
+  }
+
+  int count = esp_ble_get_bond_device_num();
+  if (count < 0) {
+    log_e("Failed to get BLE bond count");
+    return false;
+  }
+  if (count == 0) {
+    return true;
+  }
+
+  std::vector<esp_ble_bond_dev_t> bonds(static_cast<size_t>(count));
+  if (esp_ble_get_bond_device_list(&count, bonds.data()) != ESP_OK) {
+    log_e("Failed to get BLE bond list");
+    return false;
+  }
+
+  for (auto& bond : bonds) {
+    uint8_t* address = bond.bd_addr;
+    esp_ble_addr_type_t addressType = bond.bd_addr_type;
+    if ((bond.bond_key.key_mask & ESP_LE_KEY_PID) != 0) {
+      address = bond.bond_key.pid_key.static_addr;
+      addressType = bond.bond_key.pid_key.addr_type;
+    }
+
+    if (esp_ble_gap_update_whitelist(true, address, allowlistAddressType(addressType)) != ESP_OK) {
+      log_e("Failed to add bonded peer to BLE allowlist");
+      return false;
+    }
+  }
+  return true;
+}
+
+bool WatchService::resumeBondedAdvertising() {
+  if (!m_isInitialized) {
+    return false;
+  }
+
+  BLEDevice::stopAdvertising();
+  if (!refreshBondedAllowlist()) {
+    return false;
+  }
+  if (esp_ble_get_bond_device_num() == 0) {
+    return true;
+  }
+
+  m_advertising->setScanFilter(true, true);
+  BLEDevice::startAdvertising();
+  return true;
 }
 
 int WatchService::bondCount() const {
@@ -115,6 +181,10 @@ bool WatchService::clearAllBonds() {
     if (esp_ble_remove_bond_device(bond.bd_addr) != ESP_OK) {
       success = false;
     }
+  }
+  BLEDevice::stopAdvertising();
+  if (esp_ble_gap_clear_whitelist() != ESP_OK) {
+    success = false;
   }
   return success;
 }

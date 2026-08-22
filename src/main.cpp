@@ -97,9 +97,11 @@ void bleEventUpdate() {
       continue;
     }
 
-    if (std::holds_alternative<ble::PairingDisconnectedEvent>(*event)) {
-      g_ble.endPairingMode();
-      g_state.resetPairingStage();
+    if (auto* disconnected = std::get_if<ble::PeerDisconnectedEvent>(&*event)) {
+      g_ble.resumeBondedAdvertising();
+      if (disconnected->duringPairing) {
+        g_state.resetPairingStage();
+      }
     }
   }
 }

@@ -30,10 +30,12 @@ struct AuthenticationEvent {
   uint8_t reason;
 };
 
-struct PairingDisconnectedEvent {};
+struct PeerDisconnectedEvent {
+  bool duringPairing;
+};
 
 using Event =
-  std::variant< DateTimeEvent, NotificationEvent, PairingPasskeyEvent, AuthenticationEvent, PairingDisconnectedEvent>;
+  std::variant< DateTimeEvent, NotificationEvent, PairingPasskeyEvent, AuthenticationEvent, PeerDisconnectedEvent>;
 
 /**
  * Bounded multiple-producer, single-consumer queue for BLE callback events.

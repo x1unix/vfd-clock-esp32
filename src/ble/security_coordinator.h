@@ -34,7 +34,7 @@ public:
   SecurityCoordinator(EventQueue& events, std::atomic_bool& enrollmentAllowed);
 
   void setup(BLEServer* server);
-  void disconnectConnectedPeer();
+  bool disconnectConnectedPeer();
 
   bool onSecurityRequest() override;
   void onPassKeyNotify(uint32_t passkey) override;

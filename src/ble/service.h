@@ -24,12 +24,15 @@ private:
   WatchHandler m_watchCtrl;
   SecurityCoordinator m_securityCoordinator;
 
+  bool refreshBondedAllowlist();
+
 public:
   WatchService();
   bool setup();
   std::optional<Event> popEvent();
   bool beginPairingMode();
   void endPairingMode(bool keepConnection = false);
+  bool resumeBondedAdvertising();
   int bondCount() const;
 
   /**

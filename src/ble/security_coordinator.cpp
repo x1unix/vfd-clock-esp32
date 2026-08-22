@@ -57,19 +57,21 @@ void SecurityCoordinator::clearPeer() {
   m_hasPeer = false;
 }
 
-void SecurityCoordinator::disconnectConnectedPeer() {
+bool SecurityCoordinator::disconnectConnectedPeer() {
   uint16_t connId = INVALID_CONN_ID;
   {
     const std::lock_guard<std::mutex> lock(m_peerMutex);
     if (!m_hasPeer) {
-      return;
+      return false;
     }
     connId = m_connId;
   }
 
   if (m_server != nullptr && connId != INVALID_CONN_ID) {
     m_server->disconnect(connId);
+    return true;
   }
+  return false;
 }
 
 bool SecurityCoordinator::onSecurityRequest() {
@@ -124,8 +126,9 @@ void SecurityCoordinator::onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param)
 
 void SecurityCoordinator::onDisconnect(BLEServer*, esp_ble_gatts_cb_param_t*) {
   clearPeer();
-  if (m_enrollmentAllowed.exchange(false) && !m_events.tryPush(PairingDisconnectedEvent{})) {
-    log_w("Dropping pairing disconnect because BLE event queue is full");
+  const bool duringPairing = m_enrollmentAllowed.exchange(false);
+  if (!m_events.tryPush(PeerDisconnectedEvent{ .duringPairing = duringPairing })) {
+    log_w("Dropping peer disconnect because BLE event queue is full");
   }
 }
 

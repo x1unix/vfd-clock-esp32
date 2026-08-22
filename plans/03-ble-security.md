@@ -125,8 +125,8 @@ intended user-visible flow is:
    wording is a screen-design decision rather than part of the BLE protocol.
 4. `WatchService::beginPairingMode()` verifies that enrollment is allowed,
    generates and installs one new random passkey, resets temporary security
-   state, starts general connectable advertising, and arms a bounded pairing
-   window. A 120-second timeout is a reasonable default.
+   state, and starts general connectable advertising. The main-loop pairing
+   state owns the bounded pairing window and its configured timeout.
 5. The user selects the clock from a phone and initiates pairing. When
    Bluedroid invokes `onPassKeyNotify()`, the BLE callback pushes a typed
    passkey event containing the numeric value into `WatchService.m_events`.
@@ -167,16 +167,12 @@ the active end of that internal ordering. A separate physical bond-clear button
 will be added in a follow-up and will invoke the existing all-bond removal API.
 Close pairing mode immediately after each successful new bond.
 
-General connectable advertising must stop when the pairing window closes.
-Automatic reconnection for existing bonded peers requires a separate
-bonded-only policy, using the ESP-IDF GAP allowlist or directed advertising.
-That lets trusted devices reconnect after a reboot without reopening
-enrollment. If bonded-only advertising is deferred from the first
-implementation, reconnecting must temporarily require another local button
-action and that usability limit must be documented. Do not restore the current
-unrestricted `advertiseOnDisconnect(true)` behavior merely to make bonded-peer
-reconnection convenient. Regardless of advertising policy, authenticated GATT
-permissions remain mandatory.
+General, unfiltered connectable advertising must stop when the pairing window
+closes. Normal mode refreshes the ESP-IDF controller allowlist from Bluedroid's
+bond list and advertises with both scan requests and connections restricted to
+that allowlist. This lets any bonded client reconnect after a disconnect or
+reboot without reopening enrollment. Regardless of advertising policy,
+authenticated GATT permissions remain mandatory.
 
 ## Bond management
 
@@ -252,10 +248,10 @@ otherwise synchronized explicitly.
    the ESP-IDF GAP APIs. Leave capacity eviction to Bluedroid. Keep
    `WatchService::clearAllBonds()` unwired until a separate physical bond-clear
    button is added as a follow-up.
-10. **Complete:** replace unrestricted `advertiseOnDisconnect(true)` with the
-    explicit pairing-window policy. The initial version uses documented
-    button-gated reconnect; allowlisted or directed bonded-peer reconnection is
-    deferred.
+10. **Complete:** replace unrestricted `advertiseOnDisconnect(true)` with two
+    explicit modes: unfiltered advertising during the pairing window and
+    controller-allowlisted advertising for bonded-peer reconnection in normal
+    mode. Refresh the allowlist and resume normal advertising after disconnect.
 11. **Complete:** apply the repository `.clang-format` and build the
     `espwroom32` PlatformIO environment.
 
@@ -282,9 +278,8 @@ otherwise synchronized explicitly.
 
 3. Persistence and ownership:
    - Power-cycle the ESP32 and verify the bonded phone reconnects without a new
-     passkey and can access protected characteristics. If bonded-only
-     advertising is still deferred, press the local button to open the
-     documented reconnect window and verify that no new pairing occurs.
+     passkey and can access protected characteristics without opening pairing
+     mode.
    - Upload ordinary firmware without erasing NVS and verify the bond remains.
    - Confirm a second phone cannot become trusted outside pairing mode, then
      open pairing mode and confirm it can be added without evicting the first.
@@ -325,8 +320,8 @@ otherwise synchronized explicitly.
 
 ## Scope boundaries and follow-ups
 
-- Controller allowlisting, directed advertising, and BLE address privacy are
-  useful follow-up hardening, but they do not replace encrypted characteristic
+- Directed advertising and BLE address privacy are useful follow-up hardening,
+  but they do not replace controller allowlisting or encrypted characteristic
   permissions.
 - Application-layer message signing or encryption is unnecessary for the
   current local GATT protocol once authenticated BLE encryption is enforced.
