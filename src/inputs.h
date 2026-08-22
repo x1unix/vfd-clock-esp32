@@ -8,7 +8,7 @@
 
 constexpr const uint32_t TEMP_POLL_INTERVAL = 2000;
 constexpr const uint32_t VOL_CHANGE_INTERVAL = 100;
-constexpr const uint32_t BTN_PAIR_DEBOUNCE_INTERVAL = 500;
+constexpr const uint32_t BTN_PAIR_DEBOUNCE_INTERVAL = 100;
 
 /**
  * Input changes flag values.
