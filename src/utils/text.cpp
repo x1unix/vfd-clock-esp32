@@ -68,7 +68,7 @@ size_t i16ToHex(int16_t value, char *buffer) {
  * Note: output is not zero-terminated.
  */
 bool formatTemp(float temperature, char *buffer) {
-  if (!std::isfinite(temperature) || temperature < -40.0f || temperature > 80.0f) {
+  if (!std::isfinite(temperature)) {
     buffer[0] = ' ';
     buffer[1] = '-';
     buffer[2] = '-';

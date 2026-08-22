@@ -1,11 +1,8 @@
 #include <Arduino.h>
-#include <DHT.h>
-#include <DHT_U.h>
 #include <cstdint>
 #include <ctime>
 #include <sys/time.h>
 #include <utility>
-#include <Adafruit_Sensor.h>
 #include "config.h"
 #include "inputs.h"
 #include "state.h"
@@ -27,7 +24,7 @@ static Timer g_ledTimer(LED_BLINK_INTERVAL, ledUpdate, false);
 
 // --- Peripherals ---
 static ble::WatchService g_ble;
-static InputsManager g_inputs(PIN_DHT22, PIN_VOL_BRIGHTNESS);
+static InputsManager g_inputs(PIN_VOL_BRIGHTNESS);
 static ScreenManager g_screen(vfd::Pins{
   .din = VFD_DIN_PIN,
   .clk = VFD_CLK_PIN,

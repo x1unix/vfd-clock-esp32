@@ -1,12 +1,9 @@
 #pragma once
 #include <Arduino.h>
-#include <DHT.h>
-#include <DHT_U.h>
 #include <cstdint>
 #include <ctime>
 #include <string_view>
 #include <sys/time.h>
-#include <Adafruit_Sensor.h>
 #include "config.h"
 #include "state.h"
 #include "utils/text.h"
@@ -18,7 +15,6 @@
  */
 class ScreenManager {
 private:
-  // DHT_Unified m_dht;
   vfd::Display m_vfd;
   Timer m_clockTimer;
   Timer m_sidebarTimer;
