@@ -3,7 +3,10 @@
 #include <ctime>
 #include <sys/time.h>
 #include <utility>
+#include "HardwareSerial.h"
 #include "config.h"
+#include "esp32-hal-gpio.h"
+#include "esp32-hal.h"
 #include "inputs.h"
 #include "state.h"
 #include "main.h"
@@ -45,12 +48,15 @@ void ledUpdate(Timer*) {
   digitalWrite(PIN_LED, g_state.isLedOn ? HIGH : LOW);
 }
 
+static uint32_t g_dbgMillis = 0;
 void setup() {
 #ifdef USE_SERIAL
   Serial.begin(115200);
   delay(500);
+  Serial.println("start");
 #endif
 
+  g_dbgMillis = millis();
   ledInit();
   g_inputs.setup(g_state);
   g_screen.setup(g_state);
@@ -87,9 +93,12 @@ void checkInputChanges() {
   }
 
   if (changeset & InputFlag::PAIR_BUTTON) {
-    // TODO: replace later with pair mode call.
-    // g_state.dispatchNotification(StringValue::fromStatic("BTN TEST"), true);
-    g_state.setPairingStage(PairingStage::WaitForDevice, 0);
+    if (g_state.pairing.stage == PairingStage::None) {
+      // TODO: undo pair and discovery.
+      return;
+    }
+
+    // TODO: call BLE service for discover start.
   }
 }
 

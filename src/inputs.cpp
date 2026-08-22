@@ -45,10 +45,16 @@ uint8_t InputsManager::update(State &state) {
     pollSHT40(state);
   }
 
-  if (m_pairBtn.changed() && m_pairBtn.read()) {
+  // NOTE: button wired with external pullup resistor.
+  if (m_pairBtn.changed() && !m_pairBtn.read()) {
     // TODO: use push+pull with interrupt
     changeset |= InputFlag::PAIR_BUTTON;
-    state.setPairingStage(PairingStage::PassKeyWait, 0);
+    if (state.pairing.stage != PairingStage::None) {
+      // Undo stage.
+      state.resetPairingStage();
+    } else {
+      state.setPairingStage(PairingStage::WaitForDevice, 0);
+    }
   }
 
   return changeset;
