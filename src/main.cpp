@@ -24,7 +24,7 @@ static Timer g_ledTimer(LED_BLINK_INTERVAL, ledUpdate, false);
 
 // --- Peripherals ---
 static ble::WatchService g_ble;
-static InputsManager g_inputs(PIN_VOL_BRIGHTNESS);
+static InputsManager g_inputs(PIN_VOL_BRIGHTNESS, PIN_BTN_PAIR);
 static ScreenManager g_screen(vfd::Pins{
   .din = VFD_DIN_PIN,
   .clk = VFD_CLK_PIN,
@@ -88,7 +88,8 @@ void checkInputChanges() {
 
   if (changeset & InputFlag::PAIR_BUTTON) {
     // TODO: replace later with pair mode call.
-    g_state.dispatchNotification(StringValue::fromStatic("BTN TEST"), true);
+    // g_state.dispatchNotification(StringValue::fromStatic("BTN TEST"), true);
+    g_state.setPairingStage(PairingStage::WaitForDevice, 0);
   }
 }
 

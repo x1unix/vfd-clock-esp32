@@ -8,6 +8,17 @@ enum class SlideState : uint8_t {
   Temperature = 1,
 };
 
+enum class PairingStage : uint8_t {
+  None = 0,           // Idle mode.
+  WaitForDevice = 1,  // User pressed on pair button. Device is discoverable and waiting for device to pair.
+  PassKeyWait = 2,  // Waiting for device to enter a passkey to finish pair.
+};
+
+struct PairingState {
+  PairingStage stage;
+  uint32_t code;
+};
+
 constexpr uint8_t CLOCK_SET = 0x1;
 constexpr uint8_t CLOCK_ERR = 0x2;
 
@@ -44,6 +55,7 @@ struct State {
   tm time;
 
   ClimateState climate;
+  PairingState pairing;
 
   /**
    * Reset notification state and cleanup resources.
@@ -69,4 +81,7 @@ struct State {
    * Called by clock update task.
    */
   bool updateTime(tm newTime);
+
+  void setPairingStage(PairingStage stage, uint32_t code);
+  void resetPairingStage();
 };

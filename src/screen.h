@@ -27,6 +27,7 @@ private:
   bool handleAnimation(NotificationState &state);
   void staticTextFrame(std::string_view text);
   bool scrollTextFrame(std::string_view text, size_t offset);
+  void handlePairingMode(State &state);
 public:
   ScreenManager(vfd::Pins vfdPins);
   void setup(State &state);

@@ -1,4 +1,5 @@
 #include "inputs.h"
+#include "state.h"
 #include <cstdint>
 #include <SensirionI2cSht4x.h>
 #include <Wire.h>
@@ -8,13 +9,15 @@
 #endif
 #define NO_ERROR 0
 
-InputsManager::InputsManager(uint8_t pinVol)
-  : m_climateTimer(TEMP_POLL_INTERVAL), m_sht40(), m_vol(pinVol, 3, VOL_CHANGE_INTERVAL) {}
+InputsManager::InputsManager(uint8_t pinVol, uint8_t pinBtnPair)
+  : m_climateTimer(TEMP_POLL_INTERVAL), m_sht40(), m_vol(pinVol, 3, VOL_CHANGE_INTERVAL),
+    m_pairBtn(pinBtnPair, BTN_PAIR_DEBOUNCE_INTERVAL) {}
 
 
 void InputsManager::setup(State &state) {
   state.brightness = m_vol.setup();
   m_climateTimer.reset();
+  m_pairBtn.setup();
   Wire.begin();
   m_sht40.begin(Wire, SHT40_I2C_ADDR_44);
   state.climate.error = m_sht40.softReset();
@@ -42,6 +45,11 @@ uint8_t InputsManager::update(State &state) {
     pollSHT40(state);
   }
 
-  // TODO: add pair button
+  if (m_pairBtn.changed() && m_pairBtn.read()) {
+    // TODO: use push+pull with interrupt
+    changeset |= InputFlag::PAIR_BUTTON;
+    state.setPairingStage(PairingStage::PassKeyWait, 0);
+  }
+
   return changeset;
 }

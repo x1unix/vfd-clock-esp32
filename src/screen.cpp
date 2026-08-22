@@ -29,6 +29,11 @@ void ScreenManager::setup(State &state) {
 }
 
 void ScreenManager::update(State &state) {
+  if (state.pairing.stage != PairingStage::None) {
+    handlePairingMode(state);
+    return;
+  }
+
   const bool wasAnimScheduled = state.notif.anim != TextAnimationType::None;
   if (handleAnimation(state.notif)) {
     return;
@@ -49,6 +54,31 @@ void ScreenManager::update(State &state) {
 
   if (m_sidebarTimer.tick()) {
     slideshowUpdate(state);
+  }
+}
+
+void ScreenManager::handlePairingMode(State &state) {
+  if (!state.repaintWatchScreen) {
+    // Still on the same stage as before, skip update.
+    return;
+  }
+
+  // Mark change as consumed.
+  state.repaintWatchScreen = false;
+
+  switch (state.pairing.stage) {
+    case PairingStage::WaitForDevice:
+      {
+        m_vfd.write(0, "BLE Pairing Mode");
+        break;
+      }
+    case PairingStage::PassKeyWait:
+      {
+        // TODO: render passkey code
+        m_vfd.write(0, "Pair Code:000000");
+        break;
+      }
+    default: break;
   }
 }
 
