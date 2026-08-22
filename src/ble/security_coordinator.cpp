@@ -12,7 +12,6 @@ SecurityCoordinator::SecurityCoordinator(EventQueue& events, std::atomic_bool& e
 void SecurityCoordinator::setup(BLEServer* server) {
   m_server = server;
   BLEDevice::setSecurityCallbacks(this);
-  server->setCallbacks(this);
 }
 
 bool SecurityCoordinator::isConnectedPeerBonded() const {
@@ -113,7 +112,7 @@ void SecurityCoordinator::onAuthenticationComplete(esp_ble_auth_cmpl_t result) {
   }
 }
 
-void SecurityCoordinator::onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param) {
+void SecurityCoordinator::onConnect(esp_ble_gatts_cb_param_t* param) {
   if (param == nullptr) {
     return;
   }
@@ -124,12 +123,9 @@ void SecurityCoordinator::onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param)
   m_hasPeer = true;
 }
 
-void SecurityCoordinator::onDisconnect(BLEServer*, esp_ble_gatts_cb_param_t*) {
+bool SecurityCoordinator::onDisconnect() {
   clearPeer();
-  const bool duringPairing = m_enrollmentAllowed.exchange(false);
-  if (!m_events.tryPush(PeerDisconnectedEvent{ .duringPairing = duringPairing })) {
-    log_w("Dropping peer disconnect because BLE event queue is full");
-  }
+  return m_enrollmentAllowed.exchange(false);
 }
 
 }  // namespace ble

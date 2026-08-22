@@ -47,6 +47,7 @@ bool WatchService::setup() {
   BLESecurity::regenPassKeyOnConnect(false);
   BLESecurity::setForceAuthentication(false);
   m_securityCoordinator.setup(m_bleServer);
+  m_bleServer->setCallbacks(this);
 
   // NOTE: callbacks are running on separate core (0).
   // Main loop runs on core 1.
@@ -148,6 +149,19 @@ bool WatchService::resumeBondedAdvertising() {
   m_advertising->setScanFilter(true, true);
   BLEDevice::startAdvertising();
   return true;
+}
+
+void WatchService::onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param) {
+  m_securityCoordinator.onConnect(param);
+}
+
+void WatchService::onDisconnect(BLEServer*, esp_ble_gatts_cb_param_t*) {
+  const bool duringPairing = m_securityCoordinator.onDisconnect();
+  resumeBondedAdvertising();
+
+  if (duringPairing && !m_events.tryPush(PairingDisconnectedEvent{})) {
+    log_w("Dropping pairing disconnect because BLE event queue is full");
+  }
 }
 
 int WatchService::bondCount() const {

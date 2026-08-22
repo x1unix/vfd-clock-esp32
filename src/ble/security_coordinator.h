@@ -12,9 +12,9 @@
 namespace ble {
 
 /**
- * Bridges Bluedroid security/server callbacks to the main-loop event queue.
+ * Bridges Bluedroid security callbacks to the main-loop event queue.
  */
-class SecurityCoordinator : public BLESecurityCallbacks, public BLEServerCallbacks {
+class SecurityCoordinator : public BLESecurityCallbacks {
 private:
   static constexpr uint16_t INVALID_CONN_ID = UINT16_MAX;
 
@@ -35,12 +35,12 @@ public:
 
   void setup(BLEServer* server);
   bool disconnectConnectedPeer();
+  void onConnect(esp_ble_gatts_cb_param_t* param);
+  bool onDisconnect();
 
   bool onSecurityRequest() override;
   void onPassKeyNotify(uint32_t passkey) override;
   void onAuthenticationComplete(esp_ble_auth_cmpl_t result) override;
-  void onConnect(BLEServer* server, esp_ble_gatts_cb_param_t* param) override;
-  void onDisconnect(BLEServer* server, esp_ble_gatts_cb_param_t* param) override;
 
   SecurityCoordinator(const SecurityCoordinator&) = delete;
   SecurityCoordinator& operator=(const SecurityCoordinator&) = delete;

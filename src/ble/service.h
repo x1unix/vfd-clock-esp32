@@ -13,7 +13,7 @@ namespace ble {
 /**
  * Service to control BLE.
  */
-class WatchService {
+class WatchService : private BLEServerCallbacks {
 private:
   bool m_isInitialized = false;
   BLEServer* m_bleServer = nullptr;
@@ -25,6 +25,9 @@ private:
   SecurityCoordinator m_securityCoordinator;
 
   bool refreshBondedAllowlist();
+  bool resumeBondedAdvertising();
+  void onConnect(BLEServer* server, esp_ble_gatts_cb_param_t* param) override;
+  void onDisconnect(BLEServer* server, esp_ble_gatts_cb_param_t* param) override;
 
 public:
   WatchService();
@@ -32,7 +35,6 @@ public:
   std::optional<Event> popEvent();
   bool beginPairingMode();
   void endPairingMode(bool keepConnection = false);
-  bool resumeBondedAdvertising();
   int bondCount() const;
 
   /**

@@ -154,6 +154,11 @@ This creates an intentional bidirectional boundary:
   result events through the existing `WatchService.m_events` queue. The main
   loop is solely responsible for rendering them.
 
+`WatchService` owns the GATT server callbacks. Its disconnect callback restores
+bonded-only advertising directly, then queues a disconnect event only when the
+main loop must clear pairing presentation state. Advertising recovery therefore
+does not depend on event-queue capacity or main-loop latency.
+
 The pairing timeout is owned by the main task. `PairingState.startedMillis`
 records when the window opens, the loop compares it with
 `BLE_PAIRING_TIMEOUT_INTERVAL` from `config.h`, and expiration calls
