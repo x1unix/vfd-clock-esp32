@@ -25,5 +25,6 @@ constexpr size_t BUF_POS_HUMIDITY_ICON = BUF_POS_HUMIDITY_TEXT + 2;
 
 
 bool renderNumber(uint32_t value, char pad, char *buffer, uint8_t width);
+size_t i16ToHex(int16_t value, char *buffer);
 bool formatTemp(float temperature, char *buffer);
 bool formatDate(const tm &calendarTime, char *buffer);

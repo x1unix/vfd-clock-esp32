@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <vfd.h>
 #include "screen.h"
 #include "config.h"
@@ -155,22 +156,29 @@ void ScreenManager::slideshowUpdate(State &state) {
       }
     case SlideState::Temperature:
       {
-        m_statusBuf.fill(' ');
+        state.slide = SlideState::Date;
+        if (state.climate.error != 0) {
+          // Print sensor error
+          const size_t n = i16ToHex(state.climate.error, m_statusBuf.data());
+          m_vfd.write(WATCH_SEGMENT_WIDTH, "   ERR ");
+          m_vfd.write(DISPLAY_DIGITS - n, m_statusBuf.data(), n);
+          return;
+        }
 
-        float f_humidity = state.humidity;
+        m_statusBuf.fill(' ');
+        float f_humidity = state.climate.humidity;
         if (!isnan(f_humidity) && f_humidity >= 0.0f && f_humidity <= 100.0f) {
           uint8_t u_humidity = (uint8_t)f_humidity;
           renderNumber(u_humidity, ' ', m_statusBuf.data() + BUF_POS_HUMIDITY_TEXT, 2);
         }
 
-        formatTemp(state.temperature, m_statusBuf.data() + BUF_POS_TEMP_TEXT);
+        formatTemp(state.climate.temperature, m_statusBuf.data() + BUF_POS_TEMP_TEXT);
 
         // Icons
         m_statusBuf[BUF_POS_TEMP_ICON] = 2;      // temperature
         m_statusBuf[BUF_POS_HUMIDITY_ICON] = 3;  // humidity
 
         m_vfd.write(WATCH_SEGMENT_WIDTH, m_statusBuf.data(), m_statusBuf.size());
-        state.slide = SlideState::Date;
         break;
       }
   }

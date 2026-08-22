@@ -43,6 +43,24 @@ bool renderNumber(uint32_t value, char pad, char *buffer, uint8_t width) {
 }
 
 /**
+ * Format a signed 16-bit integer as four uppercase hexadecimal digits.
+ *
+ * Note: output is not zero-terminated. Caller must provide space for 4 characters.
+ * Returns the number of characters written.
+ */
+size_t i16ToHex(int16_t value, char *buffer) {
+  constexpr char HEX_DIGITS[] = "0123456789ABCDEF";
+  const uint16_t unsignedValue = static_cast<uint16_t>(value);
+
+  for (uint8_t i = 0; i < 4; ++i) {
+    const uint8_t shift = static_cast<uint8_t>((3 - i) * 4);
+    buffer[i] = HEX_DIGITS[(unsignedValue >> shift) & 0x0F];
+  }
+
+  return 4;
+}
+
+/**
  * Format temperature in format "+12.3" and write into a given buffer.
  *
  * Temperature value is padded with " " if it's less than 10.

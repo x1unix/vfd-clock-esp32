@@ -27,6 +27,12 @@ struct NotificationState {
   uint32_t prevMillis;  // Timer
 };
 
+struct ClimateState {
+  float humidity;
+  float temperature;
+  int16_t error;
+};
+
 struct State {
   NotificationState notif;
   SlideState slide;
@@ -37,8 +43,7 @@ struct State {
   uint8_t clockState;
   tm time;
 
-  float humidity;
-  float temperature;
+  ClimateState climate;
 
   /**
    * Reset notification state and cleanup resources.
