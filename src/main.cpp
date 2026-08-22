@@ -7,10 +7,10 @@
 #include <utility>
 #include <Adafruit_Sensor.h>
 #include "config.h"
-#include "esp32-hal.h"
+#include "inputs.h"
 #include "state.h"
 #include "main.h"
-#include "utils/analog_reader.h"
+#include "utils/string_value.h"
 #include "vfd.h"
 #include "screen.h"
 #include "ble/service.h"
@@ -24,10 +24,10 @@ static State g_state = {
 
 // --- Timers ---
 static Timer g_ledTimer(LED_BLINK_INTERVAL, ledUpdate, false);
-static Timer g_dhtTimer(2 * SECOND, dhtUpdate, true);
 
 // --- Peripherals ---
 static ble::WatchService g_ble;
+static InputsManager g_inputs(PIN_DHT22, PIN_VOL_BRIGHTNESS);
 static ScreenManager g_screen(vfd::Pins{
   .din = VFD_DIN_PIN,
   .clk = VFD_CLK_PIN,
@@ -35,9 +35,6 @@ static ScreenManager g_screen(vfd::Pins{
   .reset = VFD_RESET_PIN,
   .enable = VFD_EN_PIN,
 });
-
-static DHT_Unified g_dht(PIN_DHT22, DHT22);
-static AnalogReader8 g_vol(PIN_VOL_BRIGHTNESS, 3, 100);
 
 // --- LED ---
 void ledInit() {
@@ -51,22 +48,6 @@ void ledUpdate(Timer*) {
   digitalWrite(PIN_LED, g_state.isLedOn ? HIGH : LOW);
 }
 
-void dhtUpdate(Timer*) {
-  sensors_event_t event = {};
-  g_dht.temperature().getEvent(&event);
-  g_state.temperature = event.temperature;
-  g_dht.humidity().getEvent(&event);
-  g_state.humidity = event.relative_humidity;
-}
-
-// Timers for routines running during regular mode.
-// Notification animation timer is managed separately.
-static Timer* g_watchDisplayTimers[] = {
-  &g_ledTimer,
-  &g_dhtTimer,
-};
-
-
 void setup() {
 #ifdef USE_SERIAL
   Serial.begin(115200);
@@ -74,18 +55,14 @@ void setup() {
 #endif
 
   ledInit();
-  g_dht.begin();
+  g_inputs.setup(g_state);
   g_screen.setup(g_state);
-
-  const uint8_t vol = g_vol.setup();
-  g_screen.setBrightness(vol);
 
   if (!g_ble.setup()) {
     g_state.dispatchNotification(StringValue::fromStatic("BLE init error"), false);
   }
 
-  g_vol.setup();
-  Timer::setup(g_watchDisplayTimers);
+  g_ledTimer.reset();
   g_state.repaintWatchScreen = true;
 }
 
@@ -105,19 +82,23 @@ void bleEventUpdate() {
   }
 }
 
+void checkInputChanges() {
+  const uint8_t changeset = g_inputs.update(g_state);
+
+  if (changeset & InputFlag::BRIGHTNESS) {
+    g_screen.setBrightness(g_state.brightness);
+  }
+
+  if (changeset & InputFlag::PAIR_BUTTON) {
+    // TODO: replace later with pair mode call.
+    g_state.dispatchNotification(StringValue::fromStatic("BTN TEST"), true);
+  }
+}
+
 void loop() {
   bleEventUpdate();
 
-  const uint32_t now = millis();
-  for (Timer* timer : g_watchDisplayTimers) {
-    if (timer != nullptr) {
-      timer->tick();
-    }
-  }
-
+  g_ledTimer.tick();
+  checkInputChanges();
   g_screen.update(g_state);
-  if (g_vol.changed()) {
-    const auto val = g_vol.read();
-    g_screen.setBrightness(val);
-  }
 }
