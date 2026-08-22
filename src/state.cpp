@@ -45,9 +45,10 @@ void State::cleanNotification() {
 }
 
 void State::setPairingStage(PairingStage stage, uint32_t code) {
+  const uint32_t startedMillis = pairing.stage == PairingStage::None ? millis() : pairing.startedMillis;
   notif = {};                 // clear any notifications during pairing mode.
   repaintWatchScreen = true;  // flag to notify ScreenManager to refresh.
-  pairing = { .stage = stage, .code = code };
+  pairing = { .stage = stage, .code = code, .startedMillis = startedMillis };
 }
 
 void State::resetPairingStage() {

@@ -152,6 +152,7 @@
         const server = await watch.gatt.connect();
         const service = await server.getPrimaryService(CURRENT_TIME_SERVICE);
         currentTimeCharacteristic = await service.getCharacteristic(CURRENT_TIME_CHARACTERISTIC);
+        await currentTimeCharacteristic.readValue();
 
         connectButton.textContent = "Connected";
         setTimeButton.disabled = false;

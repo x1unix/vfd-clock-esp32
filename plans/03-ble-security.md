@@ -20,11 +20,9 @@ Use these defaults:
   and preserve leading zeroes when rendering it on the VFD.
 - Protect all application characteristics and their writable descriptors with
   authenticated encryption.
-- Allow at most one owner bond initially. The packaged Bluedroid configuration
-  can store 15 bonds, but that implementation limit is not the product's trust
-  policy.
-- Do not automatically delete an existing owner to make room for a new one.
-  Bond replacement must require an explicit local reset/pairing action.
+- Allow up to 15 trusted bonds, matching the packaged Bluedroid configuration.
+- Rely on Bluedroid's built-in inactive-bond eviction when a new bond is added
+  to a full store. Application code must not duplicate that policy.
 - Permit enrollment only during an explicit, time-limited pairing window.
 
 ## Prerequisites and execution order
@@ -32,9 +30,9 @@ Use these defaults:
 The security logic depends on two pieces that must be prepared first:
 
 1. **Physical input:** attach a pairing button, select and document its GPIO,
-   and integrate a button library that provides debounced reads and a reliable
-   long-press event. Do not assign an unused-looking pin without checking the
-   board and wiring. The main loop, not a BLE callback, owns button polling.
+   and integrate debounced reads. Do not assign an unused-looking pin without
+   checking the board and wiring. The main loop, not a BLE callback, owns
+   button polling. A separate bond-clear button is deferred as a follow-up.
 2. **Pairing UI state:** extend `state.h` and the screen code with an explicit
    pairing presentation state before implementing the BLE control flow. It must
    be able to show pairing mode, show a six-digit code with leading zeroes, show
@@ -142,7 +140,7 @@ intended user-visible flow is:
    a brief result message, calls `WatchService::endPairingMode()`, and returns
    the VFD to normal clock operation.
 9. `WatchService::endPairingMode()` closes enrollment and stops general pairing
-   advertising. On success it may transition to bonded-owner reconnection
+   advertising. On success it may transition to bonded-peer reconnection
    advertising. On failure, cancellation, disconnect, or timeout, it clears
    temporary state and closes the window; reopening it requires another local
    button action.
@@ -156,46 +154,50 @@ This creates an intentional bidirectional boundary:
   result events through the existing `WatchService.m_events` queue. The main
   loop is solely responsible for rendering them.
 
-The pairing timeout should be driven or finalized by the main task. Provide a
-`WatchService` method such as `endPairingMode()` for timeout/cancellation rather
-than having UI code manipulate `BLEAdvertising` directly.
+The pairing timeout is owned by the main task. `PairingState.startedMillis`
+records when the window opens, the loop compares it with
+`BLE_PAIRING_TIMEOUT_INTERVAL` from `config.h`, and expiration calls
+`WatchService::endPairingMode()`. UI/state code does not manipulate
+`BLEAdvertising` directly.
 
-If an owner bond already exists, the ordinary pair-button action must not
-silently replace it. Use a distinct deliberate long-press/reset confirmation
-to remove the old owner before opening replacement enrollment. Close pairing
-mode immediately after the first successful owner bond.
+Existing bonds do not block enrollment of another device while the explicit
+pairing window is open. At capacity, Bluedroid removes its inactive/oldest
+device section while storing the new bond; connected devices are moved toward
+the active end of that internal ordering. A separate physical bond-clear button
+will be added in a follow-up and will invoke the existing all-bond removal API.
+Close pairing mode immediately after each successful new bond.
 
 General connectable advertising must stop when the pairing window closes.
-Automatic reconnection for the existing bonded owner requires a separate
+Automatic reconnection for existing bonded peers requires a separate
 bonded-only policy, using the ESP-IDF GAP allowlist or directed advertising.
-That lets the owner reconnect after a reboot without reopening enrollment. If
-bonded-only advertising is deferred from the first implementation, reconnecting
-must temporarily require another local button action and that usability limit
-must be documented. Do not restore the current unrestricted
-`advertiseOnDisconnect(true)` behavior merely to make owner reconnection
-convenient. Regardless of advertising policy, authenticated GATT permissions
-remain mandatory.
+That lets trusted devices reconnect after a reboot without reopening
+enrollment. If bonded-only advertising is deferred from the first
+implementation, reconnecting must temporarily require another local button
+action and that usability limit must be documented. Do not restore the current
+unrestricted `advertiseOnDisconnect(true)` behavior merely to make bonded-peer
+reconnection convenient. Regardless of advertising policy, authenticated GATT
+permissions remain mandatory.
 
 ## Bond management
 
 Use the Bluedroid GAP bond APIs rather than maintaining a second application
 copy of peer keys:
 
-- `esp_ble_get_bond_device_num()` to determine whether an owner exists.
+- `esp_ble_get_bond_device_num()` to inspect bond count and capacity.
 - `esp_ble_get_bond_device_list()` to inspect stored peers for diagnostics and
   controlled removal.
-- `esp_ble_remove_bond_device()` to implement ownership reset.
+- `esp_ble_remove_bond_device()` to implement explicit bond clearing.
 
 The packaged ESP32 configuration enables NVS-backed BLE bonds and sets
-`CONFIG_BT_SMP_MAX_BONDS=15`. Enforce the one-owner policy in the application
-despite that larger stack limit. If the policy later expands to multiple
-owners, define an explicit maximum and a visible removal workflow; do not rely
-on unspecified behavior when the Bluedroid store becomes full.
+`CONFIG_BT_SMP_MAX_BONDS=15`. Its storage layer already removes the last
+inactive device section when adding a new device at capacity and updates the
+section ordering when a bonded device becomes active. Do not add a second
+application-level bond-limit or ordering mechanism.
 
 Do not call `nvs_flash_erase()` as part of bond reset because it can destroy
 unrelated application data and the device's BLE identity. Remove only the
-selected BLE bond. The client must also forget the clock if it retains stale
-keys after a reset.
+BLE bond records, one by one. Clients must also forget the clock if they retain
+stale keys after a reset.
 
 ## Cross-core integration
 
@@ -219,37 +221,43 @@ otherwise synchronized explicitly.
 
 ## Implementation steps
 
-1. **Partially complete:** the active-low pairing button is assigned to GPIO 35
-   in `config.h`, uses an external pull-up, is debounced by `ButtonReader`, and
-   is polled from the main loop through `InputsManager`. Still document the
-   board wiring and expose/test the long-press event needed for owner reset.
-2. **Partially complete:** `PairingState` provides `WaitForDevice` and
+1. **Complete:** the active-low pairing button is assigned to GPIO 35 in
+   `config.h`, its external pull-up wiring is recorded in `docs/controls.md`, it
+   is debounced by `ButtonReader`, and it is polled from the main loop through
+   `InputsManager`.
+2. **Complete:** `PairingState` provides `WaitForDevice` and
    `PassKeyWait`, pairing mode takes display precedence, and resetting the state
-   restores the normal screen. `PairingState.code` is rendered as six
-   zero-padded digits after a fixed `Pair PIN: ` label. Still test the
-   transitions independently of BLE callbacks.
-3. Add a security callback/coordination class under `src/ble` with lifetime
-   owned by `WatchService`.
-4. Configure Bluedroid security in `WatchService::setup()` before advertising.
-5. Add `WatchService::beginPairingMode()` and `endPairingMode()`. Generate one
-   passkey at window-open time, start/stop general advertising there, and keep
-   BLE implementation details out of `main.cpp`.
-6. Add encrypted-MITM permissions to both characteristics and all applicable
-   CCCDs; reduce the push characteristic properties to the operations actually
-   used by the protocol.
-7. Add typed passkey and authentication-result events to `EventQueue`; consume
-   them in `bleEventUpdate()` and drive only the prepared UI state.
-8. Connect the debounced pair-button event to
+   restores the normal screen. It also owns the pairing-window start time.
+   `PairingState.code` is rendered as six zero-padded digits after a fixed
+   `Pair PIN: ` label.
+3. **Complete:** add a security callback/coordination class under `src/ble` with
+   lifetime owned by `WatchService`.
+4. **Complete:** configure Bluedroid security in `WatchService::setup()` before
+   advertising.
+5. **Complete:** add `WatchService::beginPairingMode()` and `endPairingMode()`.
+   Generate one passkey at window-open time when enrollment capacity remains,
+   start/stop general advertising there, and keep BLE implementation details
+   out of `main.cpp`.
+6. **Complete:** add encrypted-MITM permissions to both characteristics and all
+   applicable CCCDs; reduce the push characteristic properties to the
+   operations actually used by the protocol.
+7. **Complete:** add typed passkey and authentication-result events to
+   `EventQueue`; consume them in `bleEventUpdate()` and drive only the prepared
+   UI state.
+8. **Complete:** connect the debounced pair-button event to
    `WatchService::beginPairingMode()` and implement the pairing timeout and
-   normal-screen restoration.
-9. Add bond inspection and targeted bond-removal helpers around the ESP-IDF GAP
-   APIs. Enforce the one-owner policy.
-10. Replace unrestricted `advertiseOnDisconnect(true)` with the explicit
-    pairing-window policy. Implement allowlisted or directed owner
-    reconnection, or explicitly ship the initial version with button-gated
-    reconnect until that follow-up is complete.
-11. Apply the repository `.clang-format` and build the `espwroom32` PlatformIO
-   environment.
+   normal-screen restoration. The main loop evaluates the timeout from
+   `PairingState.startedMillis` using the interval configured in `config.h`.
+9. **Complete:** add bond inspection and targeted bond-removal helpers around
+   the ESP-IDF GAP APIs. Leave capacity eviction to Bluedroid. Keep
+   `WatchService::clearAllBonds()` unwired until a separate physical bond-clear
+   button is added as a follow-up.
+10. **Complete:** replace unrestricted `advertiseOnDisconnect(true)` with the
+    explicit pairing-window policy. The initial version uses documented
+    button-gated reconnect; allowlisted or directed bonded-peer reconnection is
+    deferred.
+11. **Complete:** apply the repository `.clang-format` and build the
+    `espwroom32` PlatformIO environment.
 
 ## Verification
 
@@ -278,9 +286,13 @@ otherwise synchronized explicitly.
      advertising is still deferred, press the local button to open the
      documented reconnect window and verify that no new pairing occurs.
    - Upload ordinary firmware without erasing NVS and verify the bond remains.
-   - Confirm a second phone cannot become an owner outside pairing mode.
-   - Perform the physical ownership-reset flow, verify the old phone loses
-     access, and pair the replacement phone.
+   - Confirm a second phone cannot become trusted outside pairing mode, then
+     open pairing mode and confirm it can be added without evicting the first.
+   - Fill the 15-device store, open pairing mode, add a replacement device, and
+     confirm Bluedroid evicts the inactive/oldest internal entry.
+   - Follow-up: after adding the separate bond-clear button, clear the stored
+     bonds, verify previously trusted phones lose access, and pair devices
+     again.
 
 4. Failure and concurrency:
    - Reject an incorrect/cancelled PIN and confirm no bond is created.
@@ -288,8 +300,8 @@ otherwise synchronized explicitly.
      cleared.
    - Exercise pairing while screen timers and DHT updates run; check for crashes,
      watchdog resets, queue corruption, or cross-core display writes.
-   - Fill or simulate a full bond store and verify enrollment fails safely
-     without silently trusting or evicting a peer.
+   - Exercise replacement at full capacity and confirm the application does not
+     crash or retain stale application-level bond metadata.
 
 ## Acceptance criteria
 
@@ -299,14 +311,15 @@ otherwise synchronized explicitly.
   six-digit passkey, not Just Works or a shared factory PIN.
 - A successful bond reconnects across ordinary reboot without application-level
   EEPROM/NVS code.
-- New ownership requires an explicit local, time-limited action.
+- Adding a new trusted device requires an explicit local, time-limited action.
 - The initial pairing-mode message appears on the local button action; the code
   appears only after a client starts pairing; all completion paths restore the
   normal clock UI.
 - `main.cpp` controls pairing through `WatchService` methods, and BLE callbacks
   communicate UI-relevant results only through `WatchService.m_events`.
-- The application trusts no more than its configured owner limit even though
-  Bluedroid supports up to 15 stored bonds.
+- The stack retains no more than its configured 15-device bond limit.
+- Capacity replacement follows Bluedroid's built-in inactive-device ordering
+  and can occur only while the explicit local pairing window permits a new bond.
 - Bond reset removes only BLE bond records and does not erase unrelated NVS.
 - BLE callbacks never access the display or unsynchronized main-loop state.
 

@@ -1,11 +1,15 @@
 #include <BLEAdvertising.h>
 #include <BLEDevice.h>
+#include <BLESecurity.h>
+#include <esp_gap_ble_api.h>
+#include <vector>
 #include "ble.h"
 #include "service.h"
 
 namespace ble {
 
-WatchService::WatchService() : m_dtCtrl(m_events), m_watchCtrl(m_events) {}
+WatchService::WatchService()
+  : m_dtCtrl(m_events), m_watchCtrl(m_events), m_securityCoordinator(m_events, m_enrollmentAllowed) {}
 
 bool WatchService::setup() {
   // Uses bluedroid stack. I couldn't get NimBLE to work w/o build hacks.
@@ -14,23 +18,39 @@ bool WatchService::setup() {
   }
 
   m_bleServer = BLEDevice::createServer();
-  m_bleServer->advertiseOnDisconnect(true);
-  BLEAdvertising* adv = BLEDevice::getAdvertising();
+  if (m_bleServer == nullptr) {
+    return false;
+  }
+  m_bleServer->advertiseOnDisconnect(false);
+  m_advertising = BLEDevice::getAdvertising();
+  if (m_advertising == nullptr) {
+    return false;
+  }
+
+  BLESecurity::setKeySize();
+  BLESecurity::setInitEncryptionKey();
+  BLESecurity::setRespEncryptionKey();
+  BLESecurity::setCapability(ESP_IO_CAP_OUT);
+  BLESecurity::setAuthenticationMode(true, true, true);
+  BLESecurity::regenPassKeyOnConnect(false);
+  BLESecurity::setForceAuthentication(false);
+  m_securityCoordinator.setup(m_bleServer);
 
   // NOTE: callbacks are running on separate core (0).
   // Main loop runs on core 1.
-  if (!m_dtCtrl.setup(m_bleServer, adv)) {
+  if (!m_dtCtrl.setup(m_bleServer, m_advertising)) {
     return false;
   }
 
-  if (!m_watchCtrl.setup(m_bleServer, adv)) {
+  if (!m_watchCtrl.setup(m_bleServer, m_advertising)) {
     return false;
   }
 
-  adv->setScanResponse(true);
-  adv->setMinPreferred(0x06);  // functions that help with iPhone connections issue
-  adv->setMaxPreferred(0x12);
-  BLEDevice::startAdvertising();
+  m_advertising->setScanResponse(true);
+  m_advertising->setMinPreferred(0x06);  // functions that help with iPhone connections issue
+  m_advertising->setMaxPreferred(0x12);
+  m_advertising->setScanFilter(false, false);
+  BLEDevice::stopAdvertising();
 
   m_isInitialized = true;
   return true;
@@ -38,6 +58,65 @@ bool WatchService::setup() {
 
 std::optional<Event> WatchService::popEvent() {
   return m_events.tryPop();
+}
+
+bool WatchService::beginPairingMode() {
+  if (!m_isInitialized || m_enrollmentAllowed.exchange(true)) {
+    return false;
+  }
+
+  BLEDevice::stopAdvertising();
+  m_advertising->setScanFilter(false, false);
+  BLESecurity::setPassKey(false);
+  BLEDevice::startAdvertising();
+  return true;
+}
+
+void WatchService::endPairingMode(bool keepConnection) {
+  if (!m_isInitialized) {
+    return;
+  }
+
+  m_enrollmentAllowed.store(false);
+  BLEDevice::stopAdvertising();
+  if (!keepConnection) {
+    m_securityCoordinator.disconnectConnectedPeer();
+  }
+}
+
+int WatchService::bondCount() const {
+  if (!m_isInitialized) {
+    return -1;
+  }
+  return esp_ble_get_bond_device_num();
+}
+
+bool WatchService::clearAllBonds() {
+  if (!m_isInitialized) {
+    return false;
+  }
+
+  endPairingMode();
+  int count = esp_ble_get_bond_device_num();
+  if (count < 0) {
+    return false;
+  }
+  if (count == 0) {
+    return true;
+  }
+
+  std::vector<esp_ble_bond_dev_t> bonds(static_cast<size_t>(count));
+  if (esp_ble_get_bond_device_list(&count, bonds.data()) != ESP_OK) {
+    return false;
+  }
+
+  bool success = true;
+  for (auto& bond : bonds) {
+    if (esp_ble_remove_bond_device(bond.bd_addr) != ESP_OK) {
+      success = false;
+    }
+  }
+  return success;
 }
 
 }  // namespace ble

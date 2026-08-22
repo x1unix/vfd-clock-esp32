@@ -81,6 +81,25 @@ void bleEventUpdate() {
 
     if (auto* notification = std::get_if<ble::NotificationEvent>(&*event)) {
       g_state.dispatchNotification(std::move(notification->text), notification->persist);
+      continue;
+    }
+
+    if (auto* passkey = std::get_if<ble::PairingPasskeyEvent>(&*event)) {
+      if (g_state.pairing.stage == PairingStage::WaitForDevice) {
+        g_state.setPairingStage(PairingStage::PassKeyWait, passkey->value);
+      }
+      continue;
+    }
+
+    if (auto* authentication = std::get_if<ble::AuthenticationEvent>(&*event)) {
+      g_ble.endPairingMode(authentication->success);
+      g_state.resetPairingStage();
+      continue;
+    }
+
+    if (std::holds_alternative<ble::PairingDisconnectedEvent>(*event)) {
+      g_ble.endPairingMode();
+      g_state.resetPairingStage();
     }
   }
 }
@@ -94,11 +113,13 @@ void checkInputChanges() {
 
   if (changeset & InputFlag::PAIR_BUTTON) {
     if (g_state.pairing.stage == PairingStage::None) {
-      // TODO: undo pair and discovery.
+      g_ble.endPairingMode();
       return;
     }
 
-    // TODO: call BLE service for discover start.
+    if (!g_ble.beginPairingMode()) {
+      g_state.resetPairingStage();
+    }
   }
 }
 
@@ -107,5 +128,10 @@ void loop() {
 
   g_ledTimer.tick();
   checkInputChanges();
+  if (g_state.pairing.stage != PairingStage::None
+      && Timer::intervalCompare(BLE_PAIRING_TIMEOUT_INTERVAL, millis(), g_state.pairing.startedMillis)) {
+    g_ble.endPairingMode();
+    g_state.resetPairingStage();
+  }
   g_screen.update(g_state);
 }

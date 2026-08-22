@@ -17,6 +17,7 @@ enum class PairingStage : uint8_t {
 struct PairingState {
   PairingStage stage;
   uint32_t code;
+  uint32_t startedMillis;
 };
 
 constexpr uint8_t CLOCK_SET = 0x1;

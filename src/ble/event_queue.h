@@ -21,7 +21,19 @@ struct NotificationEvent {
   bool persist;
 };
 
-using Event = std::variant<DateTimeEvent, NotificationEvent>;
+struct PairingPasskeyEvent {
+  uint32_t value;
+};
+
+struct AuthenticationEvent {
+  bool success;
+  uint8_t reason;
+};
+
+struct PairingDisconnectedEvent {};
+
+using Event =
+  std::variant< DateTimeEvent, NotificationEvent, PairingPasskeyEvent, AuthenticationEvent, PairingDisconnectedEvent>;
 
 /**
  * Bounded multiple-producer, single-consumer queue for BLE callback events.

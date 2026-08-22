@@ -21,6 +21,8 @@ bool DateTimeHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
   }
 
   m_charDateTime.setCallbacks(this);
+  m_charDateTime.setAccessPermissions(ESP_GATT_PERM_READ_ENC_MITM | ESP_GATT_PERM_WRITE_ENC_MITM);
+  m_clientConfig.setAccessPermissions(ESP_GATT_PERM_READ_ENC_MITM | ESP_GATT_PERM_WRITE_ENC_MITM);
   m_charDateTime.addDescriptor(&m_clientConfig);
   refreshCurrentTime(&m_charDateTime);
   m_svc->addCharacteristic(&m_charDateTime);

@@ -8,11 +8,19 @@
 namespace ble {
 
 WatchHandler::WatchHandler(EventQueue& events)
-  : m_events(events), m_charPush(CHAR_ID_PUSHMSG, CHAR_RWN) {}
+  : m_events(events), m_charPush(CHAR_ID_PUSHMSG, CHAR_WO) {}
 
 bool WatchHandler::setup(BLEServer* srv, BLEAdvertising* adv) {
+  if (srv == nullptr || adv == nullptr) {
+    return false;
+  }
+
   m_charPush.setCallbacks(this);
+  m_charPush.setAccessPermissions(ESP_GATT_PERM_WRITE_ENC_MITM);
   m_svc = srv->createService(SERVICE_ID);
+  if (m_svc == nullptr) {
+    return false;
+  }
   m_svc->addCharacteristic(&m_charPush);
   if (!m_svc->start()) {
     return false;

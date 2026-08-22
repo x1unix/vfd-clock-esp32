@@ -6,6 +6,7 @@ constexpr uint32_t LED_BLINK_INTERVAL = 500;
 
 constexpr uint8_t PIN_VOL_BRIGHTNESS = 34;
 constexpr uint8_t PIN_BTN_PAIR = 35;
+constexpr uint32_t BLE_PAIRING_TIMEOUT_INTERVAL = 120000;
 
 // Set this to match the connected display. Supported values: 6, 8, 12, 16.
 constexpr uint8_t DISPLAY_DIGITS = 16;
