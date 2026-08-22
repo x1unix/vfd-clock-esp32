@@ -21,6 +21,9 @@ void InputsManager::setup(State &state) {
   Wire.begin();
   m_sht40.begin(Wire, SHT40_I2C_ADDR_44);
   state.climate.error = m_sht40.softReset();
+  if (state.climate.error == NO_ERROR) {
+    pollSHT40(state);
+  }
 }
 
 void InputsManager::pollSHT40(State &state) {
