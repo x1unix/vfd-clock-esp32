@@ -2,21 +2,10 @@ This is PlatformIO project for ESP32 and uses Arduino framework.
 
 ## Project summary:
 
-Digital clock with VFD display and cheap DHT22 temperature+humidity sensor.
+Digital clock with VFD display and SHT40.
 
-## Parts
-
-### Display
-
-VFD display is SPI based, using +5v for power but 3.3v for logic (see @docs/vfd-display).
-
-Library for display is in @lib/vfd.
-
-### Sensor
-
-DHT22 temperature and humidity sensor.
-
-Cheap and disgusting, used for prototyping. Will be replaced later with a decent part.
+List of parts used in the project are described in @docs/PARTS.md.
+Additional resources (datasheets, docs) are described in @docs/RESOURCES.md
 
 ## Instructions
 
@@ -25,7 +14,37 @@ Cheap and disgusting, used for prototyping. Will be replaced later with a decent
 - Adhere to `.clang-format` defined in the root of the repo.
 - Imports: thirdparty or stdlib is `#include <...>`, own code is `#include "..."`.
 - For class members, use `m_` prefix.
+- For globals, use `g_` prefix.
 
-### Sources
+### Verification
 
-See @docs
+- Use `make build` or `pio build -v` to build a project and verify.
+- Project ships with `.clang-format`. Use `clang-format` after editing source files.
+
+### Plans
+
+Implementation plans have to be written into plans/ directory of the repo.
+Plan file format is `[number]-[description].md`.
+
+### Design & Implementation
+
+Before building any assumptions on ESP-IDF or other library behavior, check library sources:
+
+- `~/.platformio/packages/framework-arduinoespressif32/cores/esp32/` - HAL
+- `~/.platformio/packages/framework-arduinoespressif32/libraries/` - Builtin libraries (BLE, SPI, etc)
+- `.pio/libdeps/espwroom32/` - Project third-party dependencies
+
+Source code is a source of truth.
+
+### Tools
+
+#### Code Search And Replace
+
+Prefer using `ast-grep` to search and modify source code files.
+
+Use `fzf` or `rg` instead of `grep`.
+
+#### GitHub
+
+External GitHub repos and files can be accessed using github cli (`gh`). Don't do `curl`.
+If the same file needs to be grepped multiple times - download a file locally and then, grep it.

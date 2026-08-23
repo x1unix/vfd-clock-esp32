@@ -2,7 +2,7 @@
 
 ESP32-based clock with VFD screen.
 
-See [research docs](./docs/) for parts documentation and datasheets.
+See [docs](./docs/RESOURCES.md) for parts documentation and datasheets.
 
 ## Prerequesities
 
