@@ -2,6 +2,7 @@
 #include <cstring>
 #include <esp32-hal-log.h>
 #include <esp_gap_ble_api.h>
+#include <soc/soc_caps.h>
 #include "security_coordinator.h"
 
 namespace ble {
@@ -117,10 +118,24 @@ void SecurityCoordinator::onConnect(esp_ble_gatts_cb_param_t* param) {
     return;
   }
 
-  const std::lock_guard<std::mutex> lock(m_peerMutex);
-  std::memcpy(m_peerAddress, param->connect.remote_bda, sizeof(m_peerAddress));
-  m_connId = param->connect.conn_id;
-  m_hasPeer = true;
+  {
+    const std::lock_guard<std::mutex> lock(m_peerMutex);
+    std::memcpy(m_peerAddress, param->connect.remote_bda, sizeof(m_peerAddress));
+    m_connId = param->connect.conn_id;
+    m_hasPeer = true;
+  }
+
+  // Legacy ESP32 cannot reject bonded RPAs in the controller, so enforce admission after host resolution.
+#if !defined(SOC_BLE_DEVICE_PRIVACY_SUPPORTED) || SOC_BLE_DEVICE_PRIVACY_SUPPORTED != 1
+  const bool bonded = isConnectedPeerBonded();
+  const bool enrollmentAllowed = m_enrollmentAllowed.load();
+  const bool accepted = bonded || enrollmentAllowed;
+  log_i("BLE host admission: bonded=%d enrollment_allowed=%d accepted=%d", bonded, enrollmentAllowed, accepted);
+  if (!accepted) {
+    log_w("Disconnecting unbonded BLE peer outside enrollment mode");
+    disconnectConnectedPeer();
+  }
+#endif
 }
 
 bool SecurityCoordinator::onDisconnect() {

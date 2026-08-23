@@ -6,6 +6,7 @@
 #include <esp_gap_ble_api.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <soc/soc_caps.h>
 #include <vector>
 #include "ble.h"
 #include "service.h"
@@ -39,12 +40,15 @@ constexpr uint16_t advertisingIntervalFromMs(uint16_t intervalMs) {
   return static_cast<uint16_t>((intervalMs * 1000U) / kAdvertisingIntervalUnitUs);
 }
 
+// Classic ESP32 cannot resolve peer RPAs while applying the controller allowlist.
+#if defined(SOC_BLE_DEVICE_PRIVACY_SUPPORTED) && SOC_BLE_DEVICE_PRIVACY_SUPPORTED == 1
 esp_ble_wl_addr_type_t allowlistAddressType(esp_ble_addr_type_t addressType) {
   if (addressType == BLE_ADDR_TYPE_RANDOM || addressType == BLE_ADDR_TYPE_RPA_RANDOM) {
     return BLE_WL_ADDR_TYPE_RANDOM;
   }
   return BLE_WL_ADDR_TYPE_PUBLIC;
 }
+#endif
 
 }  // namespace
 
@@ -152,6 +156,8 @@ void WatchService::endPairingMode(bool keepConnection) {
 }
 
 bool WatchService::refreshBondedAllowlist() {
+  // Classic ESP32 cannot use its controller allowlist to admit bonded peers using RPAs.
+#if defined(SOC_BLE_DEVICE_PRIVACY_SUPPORTED) && SOC_BLE_DEVICE_PRIVACY_SUPPORTED == 1
   if (esp_ble_gap_clear_whitelist() != ESP_OK) {
     log_e("Failed to clear BLE allowlist");
     return false;
@@ -186,6 +192,9 @@ bool WatchService::refreshBondedAllowlist() {
     }
   }
   return true;
+#else
+  return true;
+#endif
 }
 
 bool WatchService::resumeBondedAdvertising() {
@@ -194,14 +203,29 @@ bool WatchService::resumeBondedAdvertising() {
   }
 
   BLEDevice::stopAdvertising();
+  const int count = esp_ble_get_bond_device_num();
+  if (count < 0) {
+    log_e("Failed to get BLE bond count before advertising");
+    return false;
+  }
+  // Controller filtering is valid only when the SoC can resolve the initiator RPA before admission.
+#if defined(SOC_BLE_DEVICE_PRIVACY_SUPPORTED) && SOC_BLE_DEVICE_PRIVACY_SUPPORTED == 1
   if (!refreshBondedAllowlist()) {
     return false;
   }
-  if (esp_ble_get_bond_device_num() == 0) {
+#endif
+  if (count == 0) {
     return true;
   }
 
+  // Legacy ESP32 must admit the link so Bluedroid can resolve the RPA in the host.
+#if defined(SOC_BLE_DEVICE_PRIVACY_SUPPORTED) && SOC_BLE_DEVICE_PRIVACY_SUPPORTED == 1
   m_advertising->setScanFilter(true, true);
+  log_i("BLE bonded advertising: admission=controller-filter-accept-list filter=scan-and-connect-allowlist");
+#else
+  m_advertising->setScanFilter(false, false);
+  log_i("BLE bonded advertising: admission=host-bond-check filter=all");
+#endif
   const uint16_t interval = advertisingIntervalFromMs(kBondedAdvertisingIntervalMs);
   m_advertising->setMinInterval(interval);
   m_advertising->setMaxInterval(interval);
