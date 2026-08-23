@@ -22,6 +22,10 @@ upload: check_pio
 monitor: check_pio
 	@pio device monitor
 
+.PHONY: clean
+clean: check_pio
+	@pio run -t clean
+
 .PHONY: webui
 webui:
 	@python3 -m http.server 8000 --bind 127.0.0.1 --directory tools/webui
