@@ -22,10 +22,14 @@ void ScreenManager::setup(State &state) {
 
   m_vfd.setBrightness(state.brightness);
 
+  m_vfd.write(0, " VFDTime Mark I ");
+  delay(1000);
+
   m_clockTimer.reset();
   m_sidebarTimer.reset();
   clockUpdate(state);
   slideshowUpdate(state);
+  state.repaintWatchScreen = false;
 }
 
 void ScreenManager::update(State &state) {

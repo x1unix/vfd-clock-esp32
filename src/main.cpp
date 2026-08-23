@@ -5,10 +5,8 @@
 #include <utility>
 #include "config.h"
 #include "esp32-hal-cpu.h"
-#include "esp32-hal-gpio.h"
 #include "esp32-hal.h"
 #include "inputs.h"
-#include "soc/soc.h"
 #include "state.h"
 #include "main.h"
 #include "utils/string_value.h"
@@ -19,7 +17,7 @@
 
 static_assert(sizeof(std::time_t) == 8, "64-bit time_t is required");
 
-static State g_state = {};
+static State g_state = { .repaintWatchScreen = true };
 
 // --- Peripherals ---
 static ble::WatchService g_ble;
@@ -47,8 +45,6 @@ void setup() {
   if (!g_ble.setup()) {
     g_state.dispatchNotification(StringValue::fromStatic("BLE init error"), false);
   }
-
-  g_state.repaintWatchScreen = true;
 }
 
 void bleEventUpdate() {
