@@ -36,6 +36,10 @@ Before building any assumptions on ESP-IDF or other library behavior, check libr
 
 Source code is a source of truth.
 
+Certain hardware features of the board might not be available, therefore certain features like BLE privacy support might not work as expected.
+
+Check `~/.platformio/packages/framework-arduinoespressif32-libs/esp32/include/soc/esp32/include/soc/soc_caps.h` for hardware features.
+
 ### Tools
 
 #### Code Search And Replace
