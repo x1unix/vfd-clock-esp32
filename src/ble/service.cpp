@@ -11,6 +11,15 @@ namespace ble {
 
 namespace {
 
+constexpr uint16_t kAdvertisingIntervalUnitUs = 625;
+constexpr uint16_t kBondedAdvertisingIntervalMs = 1000;
+constexpr uint16_t kPairingAdvertisingMinIntervalMs = 30;
+constexpr uint16_t kPairingAdvertisingMaxIntervalMs = 50;
+
+constexpr uint16_t advertisingIntervalFromMs(uint16_t intervalMs) {
+  return static_cast<uint16_t>((intervalMs * 1000U) / kAdvertisingIntervalUnitUs);
+}
+
 esp_ble_wl_addr_type_t allowlistAddressType(esp_ble_addr_type_t addressType) {
   if (addressType == BLE_ADDR_TYPE_RANDOM || addressType == BLE_ADDR_TYPE_RPA_RANDOM) {
     return BLE_WL_ADDR_TYPE_RANDOM;
@@ -86,6 +95,8 @@ bool WatchService::beginPairingMode() {
 
   BLEDevice::stopAdvertising();
   m_advertising->setScanFilter(false, false);
+  m_advertising->setMinInterval(advertisingIntervalFromMs(kPairingAdvertisingMinIntervalMs));
+  m_advertising->setMaxInterval(advertisingIntervalFromMs(kPairingAdvertisingMaxIntervalMs));
   BLESecurity::setPassKey(false);
   BLEDevice::startAdvertising();
   return true;
@@ -155,6 +166,9 @@ bool WatchService::resumeBondedAdvertising() {
   }
 
   m_advertising->setScanFilter(true, true);
+  const uint16_t interval = advertisingIntervalFromMs(kBondedAdvertisingIntervalMs);
+  m_advertising->setMinInterval(interval);
+  m_advertising->setMaxInterval(interval);
   BLEDevice::startAdvertising();
   return true;
 }
