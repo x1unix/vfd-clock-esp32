@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VFD Watch Time Sync</title>
+  <title>VFD Watch Control</title>
   <style>
     :root {
       color-scheme: dark;
@@ -21,7 +21,7 @@
     }
 
     main {
-      width: min(28rem, calc(100% - 3rem));
+      width: min(34rem, calc(100% - 3rem));
       padding: 2rem;
       border: 1px solid #333;
       border-radius: 0.75rem;
@@ -35,13 +35,64 @@
 
     time {
       display: block;
-      margin: 1.5rem 0;
+      margin: 1rem 0;
       font: 2rem ui-monospace, monospace;
     }
 
     .actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.75rem;
+    }
+
+    section {
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid #333;
+    }
+
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.1rem;
+    }
+
+    .measurements {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin: 0;
+    }
+
+    .measurement {
+      padding: 1rem;
+      border-radius: 0.5rem;
+      background: #222;
+    }
+
+    .measurement dt {
+      color: #aaa;
+      font-size: 0.85rem;
+    }
+
+    .measurement dd {
+      margin: 0.25rem 0 0;
+      font: 1.6rem ui-monospace, monospace;
+    }
+
+    form {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    input {
+      min-width: 0;
+      flex: 1;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid #444;
+      border-radius: 0.4rem;
+      background: #111;
+      color: #eee;
+      font: inherit;
     }
 
     button {
@@ -60,7 +111,8 @@
       opacity: 0.45;
     }
 
-    #status {
+    #status,
+    #climate-status {
       min-height: 1.5em;
       margin-bottom: 0;
       color: #aaa;
@@ -74,14 +126,42 @@
 
 <body>
   <main>
-    <h1>VFD Watch Time Sync</h1>
-    <p>The watch will be set to this device's local date and time.</p>
-    <time id="local-time"></time>
+    <h1>VFD Watch Control</h1>
     <div class="actions">
       <button id="connect" type="button">Connect watch</button>
-      <button id="set-time" type="button" disabled>Set time</button>
     </div>
     <p id="status" role="status" aria-live="polite">Checking Web Bluetooth support…</p>
+
+    <section aria-labelledby="time-heading">
+      <h2 id="time-heading">Time sync</h2>
+      <p>The watch will be set to this device's local date and time.</p>
+      <time id="local-time"></time>
+      <button id="set-time" type="button" disabled>Set time</button>
+    </section>
+
+    <section aria-labelledby="climate-heading">
+      <h2 id="climate-heading">Environment</h2>
+      <dl class="measurements">
+        <div class="measurement">
+          <dt>Temperature</dt>
+          <dd id="temperature">--</dd>
+        </div>
+        <div class="measurement">
+          <dt>Humidity</dt>
+          <dd id="humidity">--</dd>
+        </div>
+      </dl>
+      <p id="climate-status" aria-live="polite">Connect to read the environment.</p>
+    </section>
+
+    <section aria-labelledby="notification-heading">
+      <h2 id="notification-heading">Push notification</h2>
+      <form id="notification-form">
+        <input id="notification" type="text" aria-label="Notification text"
+          placeholder="Message to show on the VFD" disabled>
+        <button id="send-notification" type="submit" disabled>Send</button>
+      </form>
+    </section>
   </main>
 
   <script>
@@ -89,15 +169,36 @@
 
     const CURRENT_TIME_SERVICE = 0x1805;
     const CURRENT_TIME_CHARACTERISTIC = 0x2a2b;
+    const ENVIRONMENTAL_SENSING_SERVICE = 0x181a;
+    const TEMPERATURE_CHARACTERISTIC = 0x2a6e;
+    const HUMIDITY_CHARACTERISTIC = 0x2a6f;
+    const WATCH_SERVICE = "c180e15e-6fc4-cafe-babe-0d2f83b57200";
+    const PUSH_MESSAGE_CHARACTERISTIC = "c180e15e-6fc4-cafe-babe-0d2f83b57202";
     const ADJUST_REASON_EXTERNAL_REFERENCE = 1 << 1;
+    const TEMPERATURE_UNKNOWN = -32768;
+    const HUMIDITY_UNKNOWN = 0xffff;
+    const CLIMATE_REFRESH_INTERVAL_MS = 5000;
+    const MAX_ATTRIBUTE_VALUE_BYTES = 512;
 
     const connectButton = document.querySelector("#connect");
     const setTimeButton = document.querySelector("#set-time");
     const localTime = document.querySelector("#local-time");
     const status = document.querySelector("#status");
+    const temperatureOutput = document.querySelector("#temperature");
+    const humidityOutput = document.querySelector("#humidity");
+    const climateStatus = document.querySelector("#climate-status");
+    const notificationForm = document.querySelector("#notification-form");
+    const notificationInput = document.querySelector("#notification");
+    const sendNotificationButton = document.querySelector("#send-notification");
 
     let watch = null;
     let currentTimeCharacteristic = null;
+    let temperatureCharacteristic = null;
+    let humidityCharacteristic = null;
+    let pushMessageCharacteristic = null;
+    let climateRefreshTimer = null;
+    let climateReadInProgress = false;
+    let notificationWriteInProgress = false;
 
     function showStatus(message, isError = false) {
       status.textContent = message;
@@ -108,6 +209,36 @@
       const now = new Date();
       localTime.dateTime = now.toISOString();
       localTime.textContent = now.toLocaleString();
+    }
+
+    function updateNotificationControls() {
+      const connected = pushMessageCharacteristic !== null;
+      notificationInput.disabled = !connected || notificationWriteInProgress;
+      sendNotificationButton.disabled = !connected
+        || notificationWriteInProgress
+        || notificationInput.value.trim().length === 0;
+    }
+
+    function stopClimatePolling() {
+      if (climateRefreshTimer !== null) {
+        clearInterval(climateRefreshTimer);
+        climateRefreshTimer = null;
+      }
+      climateReadInProgress = false;
+    }
+
+    function resetConnectedState() {
+      stopClimatePolling();
+      currentTimeCharacteristic = null;
+      temperatureCharacteristic = null;
+      humidityCharacteristic = null;
+      pushMessageCharacteristic = null;
+      notificationWriteInProgress = false;
+      setTimeButton.disabled = true;
+      temperatureOutput.textContent = "--";
+      humidityOutput.textContent = "--";
+      climateStatus.textContent = "Connect to read the environment.";
+      updateNotificationControls();
     }
 
     function encodeCurrentTime(date) {
@@ -128,11 +259,72 @@
     }
 
     function onDisconnected() {
-      currentTimeCharacteristic = null;
-      setTimeButton.disabled = true;
+      resetConnectedState();
       connectButton.disabled = false;
       connectButton.textContent = "Reconnect watch";
       showStatus("Watch disconnected.");
+    }
+
+    function decodeTemperature(value) {
+      if (value.byteLength < 2) {
+        throw new Error("Invalid temperature value received from watch.");
+      }
+      const encoded = value.getInt16(0, true);
+      return encoded === TEMPERATURE_UNKNOWN ? null : encoded / 100;
+    }
+
+    function decodeHumidity(value) {
+      if (value.byteLength < 2) {
+        throw new Error("Invalid humidity value received from watch.");
+      }
+      const encoded = value.getUint16(0, true);
+      return encoded === HUMIDITY_UNKNOWN ? null : encoded / 100;
+    }
+
+    async function refreshClimate() {
+      if (climateReadInProgress
+        || temperatureCharacteristic === null
+        || humidityCharacteristic === null) {
+        return;
+      }
+
+      climateReadInProgress = true;
+      const activeTemperatureCharacteristic = temperatureCharacteristic;
+      const activeHumidityCharacteristic = humidityCharacteristic;
+
+      try {
+        const temperatureValue = await activeTemperatureCharacteristic.readValue();
+        const humidityValue = await activeHumidityCharacteristic.readValue();
+        if (activeTemperatureCharacteristic !== temperatureCharacteristic
+          || activeHumidityCharacteristic !== humidityCharacteristic) {
+          return;
+        }
+
+        const temperature = decodeTemperature(temperatureValue);
+        const humidity = decodeHumidity(humidityValue);
+        temperatureOutput.textContent = temperature === null ? "Unavailable" : `${temperature.toFixed(2)} °C`;
+        humidityOutput.textContent = humidity === null ? "Unavailable" : `${humidity.toFixed(2)} %`;
+        climateStatus.textContent = temperature === null || humidity === null
+          ? "The latest sensor reading is unavailable."
+          : `Updated at ${new Date().toLocaleTimeString()}.`;
+      } catch (error) {
+        climateStatus.textContent = `Refresh failed: ${error.message || String(error)}`;
+      } finally {
+        climateReadInProgress = false;
+      }
+    }
+
+    function startClimatePolling() {
+      stopClimatePolling();
+      void refreshClimate();
+      climateRefreshTimer = setInterval(() => {
+        void refreshClimate();
+      }, CLIMATE_REFRESH_INTERVAL_MS);
+    }
+
+    function isMissingGattAttribute(error) {
+      return error?.name === "NotFoundError"
+        || /No (Services|Characteristics) matching UUID/.test(error?.message || "");
     }
 
     async function connectWatch() {
@@ -144,20 +336,74 @@
           watch = await navigator.bluetooth.requestDevice({
             // filters: [{ services: [CURRENT_TIME_SERVICE] }],
             acceptAllDevices: true,
-            optionalServices: [CURRENT_TIME_SERVICE, 'battery_service', 'device_information', 'generic_access']
+            optionalServices: [
+              CURRENT_TIME_SERVICE,
+              ENVIRONMENTAL_SENSING_SERVICE,
+              WATCH_SERVICE,
+              "battery_service",
+              "device_information",
+              "generic_access"
+            ]
           });
           watch.addEventListener("gattserverdisconnected", onDisconnected);
         }
 
         const server = await watch.gatt.connect();
-        const service = await server.getPrimaryService(CURRENT_TIME_SERVICE);
-        currentTimeCharacteristic = await service.getCharacteristic(CURRENT_TIME_CHARACTERISTIC);
-        await currentTimeCharacteristic.readValue();
+        const currentTimeService = await server.getPrimaryService(CURRENT_TIME_SERVICE);
+        const nextCurrentTimeCharacteristic = await currentTimeService.getCharacteristic(CURRENT_TIME_CHARACTERISTIC);
+        await nextCurrentTimeCharacteristic.readValue();
+
+        const missingFeatures = [];
+        let nextTemperatureCharacteristic = null;
+        let nextHumidityCharacteristic = null;
+        let nextPushMessageCharacteristic = null;
+
+        try {
+          const environmentalService = await server.getPrimaryService(ENVIRONMENTAL_SENSING_SERVICE);
+          nextTemperatureCharacteristic = await environmentalService.getCharacteristic(TEMPERATURE_CHARACTERISTIC);
+          nextHumidityCharacteristic = await environmentalService.getCharacteristic(HUMIDITY_CHARACTERISTIC);
+        } catch (error) {
+          if (!isMissingGattAttribute(error)) {
+            throw error;
+          }
+          missingFeatures.push("environment readings");
+        }
+
+        try {
+          const watchService = await server.getPrimaryService(WATCH_SERVICE);
+          nextPushMessageCharacteristic = await watchService.getCharacteristic(PUSH_MESSAGE_CHARACTERISTIC);
+        } catch (error) {
+          if (!isMissingGattAttribute(error)) {
+            throw error;
+          }
+          missingFeatures.push("push notifications");
+        }
+
+        currentTimeCharacteristic = nextCurrentTimeCharacteristic;
+        temperatureCharacteristic = nextTemperatureCharacteristic;
+        humidityCharacteristic = nextHumidityCharacteristic;
+        pushMessageCharacteristic = nextPushMessageCharacteristic;
 
         connectButton.textContent = "Connected";
         setTimeButton.disabled = false;
-        showStatus(`Connected to ${watch.name || "watch"}.`);
+        updateNotificationControls();
+        if (temperatureCharacteristic !== null && humidityCharacteristic !== null) {
+          startClimatePolling();
+        } else {
+          climateStatus.textContent = "Environmental Sensing service not found. Re-pair after installing current firmware.";
+        }
+
+        const watchName = watch.name || "watch";
+        if (missingFeatures.length === 0) {
+          showStatus(`Connected to ${watchName}.`);
+        } else {
+          showStatus(`Connected to ${watchName}; unavailable: ${missingFeatures.join(", ")}.`);
+        }
       } catch (error) {
+        resetConnectedState();
+        if (watch?.gatt?.connected) {
+          watch.gatt.disconnect();
+        }
         connectButton.disabled = false;
         showStatus(error.message || String(error), true);
       }
@@ -187,8 +433,48 @@
       }
     }
 
+    async function sendNotification(event) {
+      event.preventDefault();
+      if (pushMessageCharacteristic === null) {
+        showStatus("Connect to the watch first.", true);
+        return;
+      }
+
+      const message = notificationInput.value.trim();
+      if (message.length === 0) {
+        showStatus("Enter a notification first.", true);
+        return;
+      }
+
+      const value = new TextEncoder().encode(message);
+      if (value.byteLength > MAX_ATTRIBUTE_VALUE_BYTES) {
+        showStatus(`Notification is too long (${value.byteLength}/${MAX_ATTRIBUTE_VALUE_BYTES} UTF-8 bytes).`, true);
+        return;
+      }
+
+      notificationWriteInProgress = true;
+      updateNotificationControls();
+
+      try {
+        if (typeof pushMessageCharacteristic.writeValueWithResponse === "function") {
+          await pushMessageCharacteristic.writeValueWithResponse(value);
+        } else {
+          await pushMessageCharacteristic.writeValue(value);
+        }
+        notificationInput.value = "";
+        showStatus("Notification sent.");
+      } catch (error) {
+        showStatus(error.message || String(error), true);
+      } finally {
+        notificationWriteInProgress = false;
+        updateNotificationControls();
+      }
+    }
+
     connectButton.addEventListener("click", connectWatch);
     setTimeButton.addEventListener("click", setWatchTime);
+    notificationInput.addEventListener("input", updateNotificationControls);
+    notificationForm.addEventListener("submit", sendNotification);
     updateLocalTime();
     setInterval(updateLocalTime, 1000);
 

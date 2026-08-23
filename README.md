@@ -20,3 +20,9 @@ See [docs](./docs/RESOURCES.md) for parts documentation and datasheets.
 ## Building project
 
 Use `make build`, `make upload` and `make monitor` commands.
+
+## Tools
+
+### Web UI
+
+Run `make webui` to open a Web app to set date&time and control the clock.
