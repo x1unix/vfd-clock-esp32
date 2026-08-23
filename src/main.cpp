@@ -4,9 +4,11 @@
 #include <sys/time.h>
 #include <utility>
 #include "config.h"
+#include "esp32-hal-cpu.h"
 #include "esp32-hal-gpio.h"
 #include "esp32-hal.h"
 #include "inputs.h"
+#include "soc/soc.h"
 #include "state.h"
 #include "main.h"
 #include "utils/string_value.h"
@@ -37,6 +39,8 @@ void setup() {
   Serial.println("start");
 #endif
 
+
+  setCpuFrequencyMhz(CPU_FREQ_MODERATE);
   g_inputs.setup(g_state);
   g_screen.setup(g_state);
   g_ble.publishClimate(g_state.climate);

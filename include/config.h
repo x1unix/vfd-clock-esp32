@@ -14,3 +14,6 @@ constexpr uint8_t VFD_CLK_PIN = 18;
 constexpr uint8_t VFD_CS_PIN = 27;
 constexpr uint8_t VFD_RESET_PIN = 26;
 constexpr uint8_t VFD_EN_PIN = 25;
+
+constexpr uint32_t CPU_FREQ_MAX = 240;
+constexpr uint32_t CPU_FREQ_MODERATE = 80;
