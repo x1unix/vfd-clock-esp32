@@ -48,7 +48,6 @@ struct ClimateState {
 struct State {
   NotificationState notif;
   SlideState slide;
-  bool isLedOn;
   bool repaintWatchScreen;
 
   uint8_t brightness;
