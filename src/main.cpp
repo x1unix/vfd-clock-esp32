@@ -39,7 +39,6 @@ void setup() {
   Serial.println("start");
 #endif
 
-
   setCpuFrequencyMhz(CPU_FREQ_MODERATE);
   g_inputs.setup(g_state);
   g_screen.setup(g_state);
@@ -119,4 +118,8 @@ void loop() {
     g_state.resetPairingStage();
   }
   g_screen.update(g_state);
+
+  // yield to allow rtos to switch context
+  // TODO: use xTaskStart instead of `millis` timers?
+  delay(5);
 }
