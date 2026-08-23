@@ -16,3 +16,10 @@ prefix_rule(
   decision = "allow",
   justification = "Allow verbose PlatformIO builds",
 )
+
+prefix_rule(
+  pattern = ["gh", "search"],
+  decision = "allow",
+  justification = "Allow searching via GitHub",
+)
+
