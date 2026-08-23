@@ -1,8 +1,11 @@
 #include <BLEAdvertising.h>
 #include <BLEDevice.h>
 #include <BLESecurity.h>
+#include <atomic>
 #include <esp32-hal-log.h>
 #include <esp_gap_ble_api.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <vector>
 #include "ble.h"
 #include "service.h"
@@ -15,6 +18,22 @@ constexpr uint16_t kAdvertisingIntervalUnitUs = 625;
 constexpr uint16_t kBondedAdvertisingIntervalMs = 1000;
 constexpr uint16_t kPairingAdvertisingMinIntervalMs = 30;
 constexpr uint16_t kPairingAdvertisingMaxIntervalMs = 50;
+constexpr uint32_t kLocalPrivacyConfigTimeoutMs = 5000;
+
+StaticSemaphore_t g_localPrivacyCompletionStorage;
+SemaphoreHandle_t g_localPrivacyCompletion = nullptr;
+std::atomic<esp_bt_status_t> g_localPrivacyStatus = ESP_BT_STATUS_FAIL;
+
+void gapEventHandler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t* param) {
+  if (event != ESP_GAP_BLE_SET_LOCAL_PRIVACY_COMPLETE_EVT || param == nullptr) {
+    return;
+  }
+
+  g_localPrivacyStatus.store(param->local_privacy_cmpl.status);
+  if (g_localPrivacyCompletion != nullptr) {
+    xSemaphoreGive(g_localPrivacyCompletion);
+  }
+}
 
 constexpr uint16_t advertisingIntervalFromMs(uint16_t intervalMs) {
   return static_cast<uint16_t>((intervalMs * 1000U) / kAdvertisingIntervalUnitUs);
@@ -35,6 +54,13 @@ WatchService::WatchService()
 bool WatchService::setup() {
   // Uses bluedroid stack. I couldn't get NimBLE to work w/o build hacks.
   if (!BLEDevice::init(DEVICE_NAME)) {
+    return false;
+  }
+
+  g_localPrivacyCompletion = xSemaphoreCreateBinaryStatic(&g_localPrivacyCompletionStorage);
+  BLEDevice::setCustomGapHandler(gapEventHandler);
+  if (esp_ble_gap_config_local_privacy(true) != ESP_OK) {
+    log_e("Failed to request BLE local privacy");
     return false;
   }
 
@@ -76,6 +102,16 @@ bool WatchService::setup() {
   m_advertising->setMinPreferred(0x06);  // functions that help with iPhone connections issue
   m_advertising->setMaxPreferred(0x12);
   m_advertising->setScanFilter(false, false);
+
+  if (xSemaphoreTake(g_localPrivacyCompletion, pdMS_TO_TICKS(kLocalPrivacyConfigTimeoutMs)) != pdTRUE) {
+    log_e("Timed out configuring BLE local privacy");
+    return false;
+  }
+  if (g_localPrivacyStatus.load() != ESP_BT_STATUS_SUCCESS) {
+    log_e("Failed to configure BLE local privacy: status=%d", g_localPrivacyStatus.load());
+    return false;
+  }
+
   m_isInitialized = true;
   return resumeBondedAdvertising();
 }
