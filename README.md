@@ -28,20 +28,3 @@ Use `make build`, `make upload` and `make monitor` commands.
 Use the [hosted Web UI](https://x1unix.github.io/vfd-clock-esp32/) to set the
 clock's date and time, read temperature and humidity, and send notifications.
 Connecting requires a browser with Web Bluetooth support and a nearby clock.
-
-For local development, run `make webui` and open <http://127.0.0.1:8000>.
-
-GitHub Actions deploys the Web UI when a push to `main` changes `tools/webui/**`
-or `.github/workflows/deploy-webui.yml`. Only `tools/webui/` is published.
-
-To enable deployment for the repository:
-
-1. In **Settings → Pages → Build and deployment**, set **Source** to
-   **GitHub Actions**.
-2. Confirm the `github-pages` environment allows deployments from `main`.
-3. After merging the workflow into `main`, go to **Actions → Deploy Web UI to
-   GitHub Pages → Run workflow**, select `main`, and run the initial deployment.
-   The same action can manually redeploy the site later.
-
-The deployment's environment link reports the published URL. Pull requests,
-feature-branch pushes, and manual runs on other branches do not deploy.
